@@ -1,0 +1,352 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const localPreview = window.location?.protocol === "file:";
+const dialog = $("dialog");
+const cells = Array.from($("days").querySelectorAll("button"));
+const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+const dateFormatter = new Intl.DateTimeFormat("it-IT", {
+  day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome"
+});
+let me = null;
+let mode = "join";
+let refreshId = 0;
+let reading = false;
+let writing = false;
+let toastTimer;
+let signupCode = "";
+let publicSignature = null;
+let loaded = false;
+let selectedRunner = null;
+let detailSequence = 0;
+
+function toast(message) {
+  $("toast").textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 4200);
+}
+function formatCode(value) {
+  return (value.match(/.{1,4}/g) || []).join("-");
+}
+function newCode() {
+  const values = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(values, b => alphabet[b & 31]).join("");
+}
+async function request(path, method = "GET", data) {
+  if (localPreview) throw new Error("Per accedere, apri il sito pubblico del club.");
+  const options = {method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15000)};
+  if (data !== undefined) {
+    options.headers = {"Content-Type": "application/json"};
+    options.body = JSON.stringify(data);
+  }
+  let response;
+  try { response = await fetch(path, options); }
+  catch { throw new Error("Connessione interrotta. Riprova quando torni online."); }
+  let payload;
+  try { payload = await response.json(); } catch {
+    throw new Error("Il sito è online, ma il servizio che salva le corse non risponde. Avvisa il club.");
+  }
+  if (!response.ok) throw new Error(payload.error || "Richiesta non riuscita. Riprova.");
+  return payload;
+}
+function el(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = value;
+  return node;
+}
+function paintGroup(runners, events) {
+  const signature = JSON.stringify([runners, events, me?.id]);
+  if (signature === publicSignature) return;
+  publicSignature = signature;
+  $("people").textContent = runners.length + (runners.length === 1 ? " iscritto" : " iscritti");
+  const board = document.createDocumentFragment();
+  let pos = 0;
+  runners.forEach((runner, i) => {
+    if (!i || runner.total !== runners[i - 1].total) pos = i + 1;
+    const row = el("li", "runner");
+    const button = el("button", "runner-button");
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-label", "Apri la scheda di " + runner.name);
+    button.append(el("span", "rank", String(pos).padStart(2, "0")), el("span", "who", runner.name));
+    button.addEventListener("click", () => openRunner(runner));
+    row.append(button);
+    board.append(row);
+  });
+  if (!runners.length) board.append(el("li", "empty", "La griglia di partenza è aperta. Il primo nome può essere il tuo."));
+  $("board").replaceChildren(board);
+  const feed = document.createDocumentFragment();
+  for (const event of events) {
+    const row = el("li", "event");
+    const who = el("span", "who", event.name);
+    who.append(el("small", "", (event.done ? "Tappa completata" : "Spunta rimossa") + " · " + event.day + " dic"));
+    const time = el("time", "", dateFormatter.format(event.happened).replace(",", " ·"));
+    time.dateTime = new Date(event.happened).toISOString();
+    row.append(el("span", event.done ? "chip" : "chip undo", (event.done ? "+" : "−") + event.km), who, time);
+    feed.append(row);
+  }
+  if (!events.length) feed.append(el("li", "empty", "Qui vedrai le corse man mano che il gruppo le segna."));
+  $("feed").replaceChildren(feed);
+}
+async function loadRunner(id) {
+  const requestId = ++detailSequence;
+  try {
+    const details = await request("/api/runners/" + id);
+    if (selectedRunner !== id || requestId !== detailSequence) return;
+    $("runner-title").textContent = details.nickname;
+    const fullName = [details.firstName, details.lastName].filter(Boolean).join(" ");
+    $("runner-fullname").textContent = fullName;
+    $("runner-fullname").hidden = !fullName;
+    $("runner-km").textContent = details.total;
+    $("runner-count").textContent = details.runs.length;
+    const list = document.createDocumentFragment();
+    for (const run of details.runs) {
+      const row = el("li", "run-detail");
+      row.append(el("span", "", run.day + " dicembre"), el("strong", "", run.km + " km"));
+      list.append(row);
+    }
+    $("runner-runs").replaceChildren(list);
+    $("runner-empty").hidden = details.runs.length > 0;
+    $("runner-details").hidden = false;
+    $("runner-status").textContent = "";
+  } catch (error) {
+    if (selectedRunner === id && requestId === detailSequence) $("runner-status").textContent = error.message;
+  }
+}
+function openRunner(runner) {
+  selectedRunner = runner.id;
+  $("runner-title").textContent = runner.name;
+  $("runner-status").textContent = "Caricamento delle corse…";
+  $("runner-details").hidden = true;
+  $("runner-dialog").showModal();
+  $("runner-close").focus();
+  return loadRunner(runner.id);
+}
+$("runner-close").addEventListener("click", () => $("runner-dialog").close());
+$("runner-dialog").addEventListener("close", () => { selectedRunner = null; ++detailSequence; });
+
+function paint(data) {
+  me = data.me;
+  const km = me?.total || 0;
+  const days = new Set(me?.days || []);
+  $("km").textContent = km;
+  $("progress").value = km;
+  $("stages").textContent = days.size + " di 25 tappe completate";
+  $("score-name").textContent = me?.name || "La tua corsa";
+  $("score-note").textContent = me
+    ? (km === 100 ? "Traguardo raggiunto. Hai corso tutti i 100 km!" : "Mancano " + (100 - km) + " km al traguardo.")
+    : "Iscriviti per iniziare a tenere il conto.";
+  $("account").textContent = me ? "Il mio profilo" : "Accedi";
+  $("score-action").textContent = me ? "Il mio codice personale" : "Entra nella challenge";
+  $("hero-action").textContent = me ? "Segna la tua corsa" : "Partecipa alla challenge";
+  $("calendar-hint").textContent = me ? "Tocca una tappa per spuntarla. Tocca di nuovo per correggerla." : "Seleziona una tappa per segnare la tua corsa.";
+  for (const cell of cells) cell.setAttribute("aria-checked", String(days.has(Number(cell.dataset.day))));
+  paintGroup(data.runners, data.events);
+}
+function markToday() {
+  const parts = new Intl.DateTimeFormat("en-GB", {timeZone:"Europe/Rome", year:"numeric", month:"2-digit", day:"2-digit"}).formatToParts(new Date());
+  const date = Object.fromEntries(parts.map(p => [p.type, p.value]));
+  for (const cell of cells) {
+    const today = date.year === "2026" && date.month === "12" && Number(cell.dataset.day) === Number(date.day);
+    cell.classList.toggle("today", today);
+    if (today) cell.setAttribute("aria-current", "date"); else cell.removeAttribute("aria-current");
+  }
+}
+async function refresh(force = false) {
+  if (!force && (reading || writing || document.hidden)) return;
+  const id = ++refreshId;
+  reading = true;
+  try {
+    const state = await request("/api/state");
+    if (id !== refreshId) return false;
+    paint(state);
+    if (selectedRunner !== null) void loadRunner(selectedRunner);
+    loaded = true;
+    markToday();
+    $("sync-label").textContent = "Aggiornamento ogni 15 s";
+    return true;
+  } catch (error) {
+    if (id !== refreshId) return false;
+    $("sync-label").textContent = "In attesa di connessione";
+    if (!loaded) {
+      $("board").replaceChildren(el("li", "empty", error.message));
+      $("feed").replaceChildren(el("li", "empty", "Nuovo tentativo automatico tra 15 secondi."));
+    }
+    return false;
+  } finally { if (id === refreshId) reading = false; }
+}
+function show() { if (!dialog.open) dialog.showModal(); }
+function entry(which) {
+  mode = which;
+  const join = which === "join";
+  $("profile").hidden = true; $("entry").hidden = false;
+  $("form-error").textContent = "";
+  $("modal-heading").textContent = join ? "Entra in gara" : "Bentornato in gara";
+  $("form-intro").textContent = join
+    ? "Scegli il tuo nickname e riceverai un codice personale per rientrare."
+    : "Inserisci il codice ricevuto all’iscrizione per ritrovare le tue corse.";
+  $("join-fields").hidden = !join;
+  $("join-fields").disabled = !join;
+  $("login-fields").hidden = join;
+  $("login-fields").disabled = join;
+  $("entry-field").value = "";
+  $("submit").textContent = join ? "Iscrivimi" : "Accedi al mio calendario";
+  $("switch-mode").textContent = join ? "Già in gara? Entra con il tuo codice" : "Prima volta? Iscriviti alla challenge";
+  show();
+  $(join ? "first-name" : "entry-field").focus();
+}
+function showProfile(code, welcome = false) {
+  $("entry").hidden = true; $("profile").hidden = false;
+  $("modal-heading").textContent = welcome ? "Sei in gara!" : "Il tuo profilo";
+  $("private-code").textContent = formatCode(code);
+  $("code-status").textContent = "";
+  show();
+  $("copy").focus();
+}
+async function account(guestMode) {
+  if (writing) return;
+  if (!me) { entry(guestMode); return; }
+  try {
+    const data = await request("/api/code", "POST", {});
+    showProfile(data.code);
+  } catch (error) { toast(error.message); await refresh(true); }
+}
+function goToCalendar() {
+  $("calendario").scrollIntoView({block:"start"});
+  (cells.find(cell => cell.getAttribute("aria-current") === "date") || cells[0]).focus({preventScroll:true});
+}
+$("hero-action").addEventListener("click", () => me ? goToCalendar() : account("join"));
+$("account").addEventListener("click", () => account("login"));
+$("score-action").addEventListener("click", () => account("join"));
+$("switch-mode").addEventListener("click", () => { if (!writing) entry(mode === "join" ? "login" : "join"); });
+$("close").addEventListener("click", () => { if (!writing) dialog.close(); });
+dialog.addEventListener("cancel", e => { if (writing) e.preventDefault(); });
+dialog.addEventListener("close", () => {
+  $("private-code").textContent = "";
+  for (const id of ["first-name", "last-name", "nickname", "entry-field"]) $(id).value = "";
+});
+$("finish").addEventListener("click", () => { dialog.close(); goToCalendar(); });
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("private-code").textContent);
+    $("code-status").textContent = "Codice copiato.";
+  } catch { $("code-status").textContent = "Seleziona il codice qui sopra e copialo."; }
+});
+function busy(value) {
+  writing = value;
+  if (value) { ++refreshId; reading = false; }
+  for (const id of ["submit", "switch-mode", "logout", "finish", "close"]) $(id).disabled = value;
+}
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (writing) return;
+  busy(true); $("form-error").textContent = "";
+  try {
+    if (mode === "join") {
+      // Reuse the pending credential if the registration response was lost.
+      try { signupCode ||= sessionStorage.getItem("kr26-pending") || ""; } catch {}
+      signupCode ||= newCode();
+      try { sessionStorage.setItem("kr26-pending", signupCode); } catch {}
+      await request("/api/join", "POST", {
+        firstName: $("first-name").value.trim(),
+        lastName: $("last-name").value.trim(),
+        nickname: $("nickname").value.trim(),
+        code: signupCode
+      });
+      const saved = signupCode;
+      signupCode = "";
+      try { sessionStorage.removeItem("kr26-pending"); } catch {}
+      await refresh(true);
+      showProfile(saved, true);
+    } else {
+      await request("/api/login", "POST", {code:$("entry-field").value.trim()});
+      if (await refresh(true)) {
+        dialog.close(); goToCalendar(); toast("Hai ritrovato il tuo calendario.");
+      } else {
+        $("form-error").textContent = "Accesso riuscito. Riprova per caricare il calendario.";
+      }
+    }
+  } catch (error) { $("form-error").textContent = error.message; }
+  finally { busy(false); }
+});
+$("logout").addEventListener("click", async () => {
+  if (writing) return;
+  busy(true);
+  try {
+    await request("/api/logout", "POST", {});
+    me = null; loaded = false; publicSignature = null;
+    paint({me:null,runners:[],events:[]});
+    dialog.close();
+    await refresh(true); toast("Hai effettuato l’uscita.");
+  } catch (error) { $("code-status").textContent = error.message; }
+  finally { busy(false); }
+});
+function celebrate(cell) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const burst = el("span", "confetti");
+  burst.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 10; i++) burst.append(el("i"));
+  cell.append(burst);
+  setTimeout(() => burst.remove(), 950);
+}
+$("days").addEventListener("click", async e => {
+  const cell = e.target.closest("button[data-day]");
+  if (!cell || writing) return;
+  if (!me) { entry("join"); return; }
+  const done = cell.getAttribute("aria-checked") !== "true";
+  busy(true); cell.setAttribute("aria-busy","true");
+  try {
+    const result = await request("/api/days/" + cell.dataset.day, "PUT", {done});
+    if (done && result.changed) celebrate(cell);
+    if (await refresh(true)) {
+      toast(done ? (me?.total === 100 ? "100 km. Hai raggiunto il traguardo!" : "Tappa salvata · +" + cell.dataset.km + " km") : "Spunta rimossa.");
+    } else { toast("Modifica salvata. Il contatore si aggiornerà alla riconnessione."); }
+  } catch (error) { toast(error.message); await refresh(true); }
+  finally { busy(false); cell.removeAttribute("aria-busy"); }
+});
+// Highlight the mobile shortcut for the section currently in view.
+if (typeof window.matchMedia === "function") {
+  const links = Array.from(document.querySelectorAll(".dock a"));
+  const sections = links.map(link => document.getElementById(link.hash.slice(1)));
+  function markSection() {
+    const line = Math.min(window.innerHeight * .42, 330);
+    let active = null;
+    for (const section of sections) {
+      const box = section.getBoundingClientRect();
+      if (box.top <= line && box.bottom > 0) active = section;
+    }
+    const last = sections[sections.length - 1];
+    if (last.getBoundingClientRect().top < window.innerHeight &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 3) active = last;
+    for (const link of links) {
+      if (active && link.hash === "#" + active.id) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  let frame = 0;
+  function scheduleMark() {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; markSection(); });
+  }
+  const mobile = window.matchMedia("(max-width: 750px)");
+  function layoutChange() {
+    window.removeEventListener("scroll", scheduleMark);
+    if (mobile.matches) {
+      window.addEventListener("scroll", scheduleMark, {passive:true});
+      scheduleMark();
+    }
+  }
+  mobile.addEventListener("change", layoutChange);
+  layoutChange();
+}
+markToday();
+if (localPreview) {
+  $("sync-label").textContent = "Anteprima locale";
+  $("board").replaceChildren(el("li", "empty", "La classifica è disponibile sul sito pubblico del club."));
+  $("feed").replaceChildren(el("li", "empty", "Le attività del gruppo appariranno qui sul sito pubblico."));
+} else {
+  refresh(true);
+  setInterval(() => refresh(), 15000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  window.addEventListener("online", () => refresh());
+}
