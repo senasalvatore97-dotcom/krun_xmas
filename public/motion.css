@@ -40,11 +40,12 @@ body {
   font-size: clamp(4.5rem, 8.65vw, 8rem);
   font-weight: 900;
   font-stretch: 82%;
-  letter-spacing: -.075em;
+  letter-spacing: -.045em;
+  word-spacing: .08em;
   line-height: .84;
 }
 .hero h1 em { color: #d3d0d1 }
-.hero h1 span { font-size: .79em }
+.hero h1 span { font-size: .79em; letter-spacing: -.045em; word-spacing: .1em }
 @supports (font-size: 1cqi) {
   .hero h1 span { font-size: min(.91em, 14cqi) }
 }
