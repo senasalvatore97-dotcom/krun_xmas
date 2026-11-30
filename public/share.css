@@ -16,7 +16,7 @@
   line-height: 1.2;
   text-align: left;
 }
-.share-progress span {
+.share-arrow {
   display: grid;
   place-items: center;
   flex: 0 0 28px;
@@ -24,8 +24,8 @@
   border-radius: 50%;
   background: #fa6267;
   color: #160708;
-  font-size: 1.1rem;
 }
+.share-arrow svg { display: block }
 @media (hover: hover) {
   .share-progress:hover { background: #353535; border-color: #ffffff83 }
 }

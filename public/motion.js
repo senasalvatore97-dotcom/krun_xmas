@@ -6,7 +6,7 @@
   if (!art || !window.matchMedia || !("IntersectionObserver" in window)) return;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const sections = document.querySelectorAll(".rules-strip, .score, .calendar > h2, .daygrid, .groupintro, .groupgrid .panel");
+  const sections = document.querySelectorAll(".rules-strip, .score, .calendar > h2, .daygrid .day, .groupintro, .groupgrid .panel");
   let frame = 0;
   let heroVisible = false;
 
@@ -24,10 +24,22 @@
   }
 
   const heroObserver = new IntersectionObserver(([entry]) => {
-    heroVisible = entry.isIntersecting;
+    heroVisible = entry.isIntersecting && !reducedMotion.matches;
+    art.classList.toggle("is-racing", heroVisible);
     scheduleParallax();
   });
   const revealObserver = new IntersectionObserver(entries => {
+    const tiles = entries.filter(entry => entry.isIntersecting && entry.target.matches(".day"));
+    if (tiles.length) {
+      // Stagger the visible batch from left to right, regardless of the mobile column count.
+      const grid = tiles[0].target.parentElement.getBoundingClientRect();
+      const top = Math.min(...tiles.map(entry => entry.boundingClientRect.top));
+      for (const {target, boundingClientRect: rect} of tiles) {
+        const across = (rect.left - grid.left) / Math.max(1, grid.width);
+        const delay = Math.min(400, Math.round(across * 290 + (rect.top - top) * .3));
+        target.style.setProperty("--day-delay", delay + "ms");
+      }
+    }
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       const section = entry.target;
@@ -46,6 +58,7 @@
       cancelAnimationFrame(frame);
       frame = 0;
       heroVisible = false;
+      art.classList.remove("is-racing");
       art.style.removeProperty("--track-drift");
       art.style.removeProperty("--mark-drift");
       return;

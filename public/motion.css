@@ -87,6 +87,9 @@ body {
   opacity: .92;
   background: linear-gradient(158deg, #e2dee2 3%, #a1a0a5 18%, #373639 32%, #ece9ea 50%, #fc5865 68%, #5f1925 79%, #c1bdc0);
 }
+.lap-track { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.lap-rail { stroke: #c64052; stroke-opacity: .56; stroke-width: 2 }
+.lap-tracer { opacity: 0; stroke-linecap: round; filter: drop-shadow(0 0 5px #ff243c) }
 .monogram {
   width: clamp(145px, 20.5vw, 290px);
   transform: translate3d(5%, var(--mark-drift, 0px), 0) rotate(-10deg) skewY(-2deg);
@@ -152,11 +155,53 @@ h2 .title-dot { margin-left: .015em }
     from { opacity: .3; transform: translateY(14px) }
     to { opacity: 1; transform: translateY(0) }
   }
+  @keyframes krun-lap {
+    from { stroke-dashoffset: 0 }
+    to { stroke-dashoffset: 1000 }
+  }
+  @keyframes krun-trail-light {
+    0% { opacity: 0 }
+    8%, 83% { opacity: 1 }
+    100% { opacity: 0 }
+  }
+  @keyframes krun-mark-launch {
+    from { opacity: .25; scale: 1.65; rotate: -13deg }
+    64% { opacity: 1; scale: .96; rotate: 2deg }
+    to { scale: 1; rotate: 0deg }
+  }
+  @keyframes krun-chrome-glint {
+    0%, 8% { transform: translateX(-115%) }
+    58%, 100% { transform: translateX(115%) }
+  }
+  .art.is-racing .lap-tracer { animation: krun-trail-light 3.6s linear infinite }
+  .art.is-racing .lap-tracer use { animation: krun-lap 3.6s cubic-bezier(.44,.12,.32,1) infinite }
+  .art.is-racing .monogram { animation: krun-mark-launch 1.05s var(--motion-ease) backwards }
+  .art.is-racing .metal-mark::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 26%, #ff667566 38%, #fff8f4 49%, transparent 64%);
+    animation: krun-chrome-glint 3.6s ease-out infinite;
+  }
+  @keyframes krun-section-in {
+    from { opacity: .15; transform: translateY(32px) }
+    to { opacity: 1; transform: none }
+  }
+  @keyframes krun-tile-in {
+    from { opacity: .15; transform: perspective(560px) translateY(32px) rotateX(-38deg) scale(.94); border-color: #fa596c }
+    55% { opacity: 1; border-color: #ef6172 }
+    to { transform: none }
+  }
+  .day.krun-revealed {
+    transform-origin: 50% 85%;
+    animation: krun-tile-in .72s var(--motion-ease) var(--day-delay, 0ms) backwards;
+  }
+  .day.krun-revealed:focus { animation: none }
   .herotext > * { animation: krun-arrive .6s var(--motion-ease) backwards }
   .herotext h1 { animation-delay: 50ms }
   .herotext .intro { animation-delay: 100ms }
   .herotext .primary { animation-delay: 140ms }
-  .krun-revealed { animation: krun-arrive .52s var(--motion-ease) backwards }
+  .krun-revealed { animation: krun-section-in .75s var(--motion-ease) backwards }
   .krun-revealed:focus-within { animation: none }
   .rules-link span, .primary, .darkbtn, .outline, .day, .runner-button::after {
     transition: transform .24s var(--motion-ease), translate .24s var(--motion-ease), border-color .2s, box-shadow .2s, background-color .2s;
