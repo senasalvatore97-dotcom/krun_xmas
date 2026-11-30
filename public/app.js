@@ -126,6 +126,12 @@ function openRunner(runner) {
 $("runner-close").addEventListener("click", () => $("runner-dialog").close());
 $("runner-dialog").addEventListener("close", () => { selectedRunner = null; ++detailSequence; });
 
+const rulesDialog = $("rules-dialog");
+$("open-rules").addEventListener("click", () => rulesDialog.showModal());
+rulesDialog.addEventListener("click", event => {
+  if (event.target === rulesDialog) rulesDialog.close();
+});
+
 function paint(data) {
   me = data.me;
   const km = me?.total || 0;
