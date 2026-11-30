@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090909"><meta name="color-scheme" content="dark">
+  <meta name="description" content="Dicembre di corsa con K Run Club. Segna le tue 25 tappe e segui il gruppo fino ai 100 km di Natale.">
+  <title>Dicembre di corsa · K Run Club</title>
+  <link rel="icon" href="./assets/krun-mark.png" type="image/png">
+  <link rel="preload" href="./assets/archivo.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./styles.css"><script defer src="./app.js"></script>
+</head>
+<body>
+<a class="skip" href="#calendario">Vai al calendario</a>
+<header class="mast"><div class="shell head">
+  <a class="brand" href="#inizio" aria-label="K Run Club, inizio"><img class="brand-logo" src="./assets/krun-lockup.png" width="634" height="297" alt="K Run Club by Kratere"></a>
+  <nav class="headnav" aria-label="Menu principale"><a class="desk" href="#calendario">Calendario</a><a class="desk" href="#gruppo">Classifica</a>
+    <a class="social head-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a><button type="button" class="outline" id="account">Accedi</button></nav>
+</div></header>
+<main id="inizio" class="shell">
+  <section class="hero glass" aria-labelledby="challenge-title">
+    <div class="art" aria-hidden="true"><div class="light-pool"></div>
+      <div class="speedway"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="monogram"><span class="raised-mark"></span><span class="metal-mark"></span></div>
+    </div>
+    <div class="herotext">
+      <p class="eyebrow date-label"><span class="slashes" aria-hidden="true"></span>01 — 25 DICEMBRE 2026</p>
+      <h1 id="challenge-title">100 <em>KM</em><br><span>A NATALE.</span></h1>
+      <p class="intro">25 tappe da correre con il K Run Club. Spunta le tue corse e segui i progressi del gruppo.</p>
+      <button type="button" class="primary" id="hero-action">Partecipa alla challenge</button>
+    </div>
+  </section>
+  <div class="two-col">
+    <aside id="contatore" class="score glass" aria-labelledby="score-name">
+      <div class="scorehead"><p class="eyebrow muted" id="score-title"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5a9.5 9.5 0 1 1 18 0M12 5.5V8M5.2 9l2 1.4m11.6-1.4-2 1.4M12 15l4-5"/><circle cx="12" cy="15" r="1.3"/></svg> IL TUO CONTATORE</p><h2 class="score-name" id="score-name">La tua corsa</h2></div>
+      <div class="score-number"><span id="km">0</span><span class="goal">/ 100 km</span></div>
+      <div class="progress-block"><progress id="progress" max="100" value="0" aria-label="Chilometri completati"></progress><p id="stages">0 di 25 tappe completate</p></div>
+      <div class="score-extra"><p class="score-note" id="score-note">Iscriviti per iniziare a tenere il conto.</p><button class="darkbtn" id="score-action" type="button">Entra nella challenge</button></div>
+    </aside>
+    <section id="calendario" class="calendar">
+      <p class="eyebrow muted">DICEMBRE 2026</p><h2>Il calendario<span class="title-dot" aria-hidden="true">.</span></h2>
+      <p class="sub" id="calendar-hint">Seleziona una tappa per segnare la tua corsa.</p>
+      <div class="daygrid" id="days" role="group" aria-labelledby="calendar-hint"><button type="button" class="day" data-day="1" data-km="4" role="checkbox" aria-checked="false" aria-label="1 dicembre, 4 chilometri"><span class="date">MAR 01</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="2" data-km="2" role="checkbox" aria-checked="false" aria-label="2 dicembre, 2 chilometri"><span class="date">MER 02</span><span class="check" aria-hidden="true"></span><span class="distance">2 <small>km</small></span></button>
+<button type="button" class="day" data-day="3" data-km="6" role="checkbox" aria-checked="false" aria-label="3 dicembre, 6 chilometri"><span class="date">GIO 03</span><span class="check" aria-hidden="true"></span><span class="distance">6 <small>km</small></span></button>
+<button type="button" class="day" data-day="4" data-km="4" role="checkbox" aria-checked="false" aria-label="4 dicembre, 4 chilometri"><span class="date">VEN 04</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="5" data-km="1" role="checkbox" aria-checked="false" aria-label="5 dicembre, 1 chilometro"><span class="date">SAB 05</span><span class="check" aria-hidden="true"></span><span class="distance">1 <small>km</small></span></button>
+<button type="button" class="day" data-day="6" data-km="7" role="checkbox" aria-checked="false" aria-label="6 dicembre, 7 chilometri"><span class="date">DOM 06</span><span class="check" aria-hidden="true"></span><span class="distance">7 <small>km</small></span></button>
+<button type="button" class="day" data-day="7" data-km="1" role="checkbox" aria-checked="false" aria-label="7 dicembre, 1 chilometro"><span class="date">LUN 07</span><span class="check" aria-hidden="true"></span><span class="distance">1 <small>km</small></span></button>
+<button type="button" class="day" data-day="8" data-km="4" role="checkbox" aria-checked="false" aria-label="8 dicembre, 4 chilometri"><span class="date">MAR 08</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="9" data-km="2" role="checkbox" aria-checked="false" aria-label="9 dicembre, 2 chilometri"><span class="date">MER 09</span><span class="check" aria-hidden="true"></span><span class="distance">2 <small>km</small></span></button>
+<button type="button" class="day" data-day="10" data-km="7" role="checkbox" aria-checked="false" aria-label="10 dicembre, 7 chilometri"><span class="date">GIO 10</span><span class="check" aria-hidden="true"></span><span class="distance">7 <small>km</small></span></button>
+<button type="button" class="day" data-day="11" data-km="4" role="checkbox" aria-checked="false" aria-label="11 dicembre, 4 chilometri"><span class="date">VEN 11</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="12" data-km="2" role="checkbox" aria-checked="false" aria-label="12 dicembre, 2 chilometri"><span class="date">SAB 12</span><span class="check" aria-hidden="true"></span><span class="distance">2 <small>km</small></span></button>
+<button type="button" class="day" data-day="13" data-km="8" role="checkbox" aria-checked="false" aria-label="13 dicembre, 8 chilometri"><span class="date">DOM 13</span><span class="check" aria-hidden="true"></span><span class="distance">8 <small>km</small></span></button>
+<button type="button" class="day" data-day="14" data-km="2" role="checkbox" aria-checked="false" aria-label="14 dicembre, 2 chilometri"><span class="date">LUN 14</span><span class="check" aria-hidden="true"></span><span class="distance">2 <small>km</small></span></button>
+<button type="button" class="day" data-day="15" data-km="4" role="checkbox" aria-checked="false" aria-label="15 dicembre, 4 chilometri"><span class="date">MAR 15</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="16" data-km="1" role="checkbox" aria-checked="false" aria-label="16 dicembre, 1 chilometro"><span class="date">MER 16</span><span class="check" aria-hidden="true"></span><span class="distance">1 <small>km</small></span></button>
+<button type="button" class="day" data-day="17" data-km="7" role="checkbox" aria-checked="false" aria-label="17 dicembre, 7 chilometri"><span class="date">GIO 17</span><span class="check" aria-hidden="true"></span><span class="distance">7 <small>km</small></span></button>
+<button type="button" class="day" data-day="18" data-km="4" role="checkbox" aria-checked="false" aria-label="18 dicembre, 4 chilometri"><span class="date">VEN 18</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="19" data-km="4" role="checkbox" aria-checked="false" aria-label="19 dicembre, 4 chilometri"><span class="date">SAB 19</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="20" data-km="9" role="checkbox" aria-checked="false" aria-label="20 dicembre, 9 chilometri"><span class="date">DOM 20</span><span class="check" aria-hidden="true"></span><span class="distance">9 <small>km</small></span></button>
+<button type="button" class="day" data-day="21" data-km="1" role="checkbox" aria-checked="false" aria-label="21 dicembre, 1 chilometro"><span class="date">LUN 21</span><span class="check" aria-hidden="true"></span><span class="distance">1 <small>km</small></span></button>
+<button type="button" class="day" data-day="22" data-km="4" role="checkbox" aria-checked="false" aria-label="22 dicembre, 4 chilometri"><span class="date">MAR 22</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="23" data-km="4" role="checkbox" aria-checked="false" aria-label="23 dicembre, 4 chilometri"><span class="date">MER 23</span><span class="check" aria-hidden="true"></span><span class="distance">4 <small>km</small></span></button>
+<button type="button" class="day" data-day="24" data-km="3" role="checkbox" aria-checked="false" aria-label="24 dicembre, 3 chilometri"><span class="date">GIO 24</span><span class="check" aria-hidden="true"></span><span class="distance">3 <small>km</small></span></button>
+<button type="button" class="day" data-day="25" data-km="5" role="checkbox" aria-checked="false" aria-label="25 dicembre, 5 chilometri"><span class="date">VEN 25</span><span class="check" aria-hidden="true"></span><span class="distance">5 <small>km</small></span></button></div>
+    </section>
+  </div>
+  <section class="community" id="gruppo"><div class="groupintro"><div>
+    <p class="eyebrow muted">K RUN CLUB</p><h2>Classifica<span class="title-dot" aria-hidden="true">.</span></h2></div>
+    <p class="refresh" id="sync-label">Caricamento…</p></div>
+    <div class="groupgrid">
+      <div class="panel glass"><div class="paneltitle"><h3>Runner</h3><span id="people" class="meta"></span></div>
+        <ol class="board" id="board"><li class="empty">Caricamento dei runner…</li></ol></div>
+      <div class="panel glass"><div class="paneltitle"><h3>Ultime corse</h3></div>
+        <ol class="feed" id="feed"><li class="empty">Caricamento delle attività…</li></ol></div></div>
+  </section>
+</main>
+<footer><div class="shell foot"><a class="brand" href="#inizio" aria-label="K Run Club, inizio"><img class="brand-logo" src="./assets/krun-lockup.png" width="634" height="297" alt="K Run Club by Kratere"></a>
+  <a class="social foot-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a></div></footer>
+<nav class="dock" aria-label="Navigazione rapida"><a href="#contatore"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5a9.5 9.5 0 1 1 18 0M12 5.5V8M5.2 9l2 1.4m11.6-1.4-2 1.4M12 15l4-5"/><circle cx="12" cy="15" r="1.3"/></svg><span>Progressi</span></a><a href="#calendario"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-14 4h3m4 0h3m-10 3h3"/></svg><span>Calendario</span></a><a href="#gruppo"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M3 20v-1.6a6 6 0 0 1 12 0V20M16 5.2a3.1 3.1 0 0 1 0 6m2 3a5 5 0 0 1 3 4.7V20"/></svg><span>Classifica</span></a></nav>
+<dialog id="dialog" aria-labelledby="modal-heading">
+  <div class="modal-body"><button id="close" class="close" type="button" aria-label="Chiudi finestra">×</button>
+    <p class="eyebrow muted">DECEMBER CHALLENGE</p><h2 id="modal-heading">Entra in gara</h2>
+    <div id="entry"><p id="form-intro"></p><form id="form">
+      <fieldset id="join-fields" aria-label="Dati di iscrizione">
+        <div class="name-fields">
+          <div><label for="first-name">Nome</label><input id="first-name" name="given-name" autocomplete="given-name" autocapitalize="words" maxlength="80" required></div>
+          <div><label for="last-name">Cognome</label><input id="last-name" name="family-name" autocomplete="family-name" autocapitalize="words" maxlength="80" required></div>
+        </div>
+        <label for="nickname">Nickname</label>
+        <input id="nickname" name="nickname" autocomplete="nickname" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="nickname-hint" required>
+        <p id="nickname-hint">In classifica comparirà il nickname. Chi lo tocca potrà vedere nome, cognome e tappe completate.</p>
+      </fieldset>
+      <fieldset id="login-fields" aria-label="Accesso con codice personale" hidden disabled>
+        <label for="entry-field">Codice personale</label>
+        <input id="entry-field" name="code" type="password" maxlength="64" autocomplete="current-password" placeholder="Il tuo codice personale" required>
+      </fieldset>
+      <p id="form-error" class="form-error" role="alert"></p>
+      <button class="primary full" id="submit" type="submit">Iscrivimi</button>
+    </form><button id="switch-mode" type="button" class="textbtn"></button></div>
+    <div id="profile" hidden><p>Conserva questo codice per ritrovare il tuo calendario su un altro dispositivo. Chi lo possiede può aggiornare le tue corse.</p>
+      <p class="secret" id="private-code"></p>
+      <p class="form-error" id="code-status" role="status"></p>
+      <div class="modal-actions"><button class="outline" id="copy" type="button">Copia codice</button><button class="darkbtn" type="button" id="finish">Vai al calendario</button></div>
+      <button type="button" id="logout" class="textbtn">Esci da questo dispositivo</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="runner-dialog" aria-labelledby="runner-title">
+  <div class="modal-body">
+    <button type="button" class="close" id="runner-close" aria-label="Chiudi scheda runner">×</button>
+    <p class="eyebrow muted">CLASSIFICA</p>
+    <h2 id="runner-title"></h2>
+    <p id="runner-status" role="status"></p>
+    <div id="runner-details" hidden>
+      <p id="runner-fullname" class="sub"></p>
+      <div class="runner-summary">
+        <p><strong id="runner-km"></strong><small>Chilometri</small></p>
+        <p><strong id="runner-count"></strong><small>Tappe su 25</small></p>
+      </div>
+      <h3 class="runs-title">Corse completate</h3>
+      <p id="runner-empty" class="muted" hidden>Ancora nessuna tappa segnata.</p>
+      <ol id="runner-runs" class="runs-list" aria-label="Tappe completate"></ol>
+    </div>
+  </div>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript><p class="shell">Attiva JavaScript per registrarti e segnare le corse.</p></noscript>
+</body></html>
