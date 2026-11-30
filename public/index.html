@@ -3,11 +3,17 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090909"><meta name="color-scheme" content="dark">
-  <meta name="description" content="Dicembre di corsa con K Run Club. Segna le tue 25 tappe e segui il gruppo fino ai 100 km di Natale.">
+  <meta name="description" content="100 km in 25 tappe da completare entro Natale. Corri dove vuoi, segna le tue tappe e condividi i progressi della challenge K Run.">
   <title>Dicembre di corsa · K Run Club</title>
   <link rel="icon" href="./assets/krun-mark.png" type="image/png">
   <link rel="preload" href="./assets/archivo.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="./styles.css"><script defer src="./app.js"></script>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./motion.css">
+  <link rel="stylesheet" href="./share.css">
+  <script defer src="./story-card.js"></script>
+  <script defer src="./share.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./motion.js"></script>
 </head>
 <body>
 <a class="skip" href="#calendario">Vai al calendario</a>
@@ -24,8 +30,8 @@
     </div>
     <div class="herotext">
       <p class="eyebrow date-label"><span class="slashes" aria-hidden="true"></span>01 — 25 DICEMBRE 2026</p>
-      <h1 id="challenge-title">100 <em>KM</em><br><span>A NATALE.</span></h1>
-      <p class="intro">25 tappe da correre con il K Run Club. Spunta le tue corse e segui i progressi del gruppo.</p>
+      <h1 id="challenge-title">100 <em>KM</em><br><span>ENTRO NATALE.</span></h1>
+      <p class="intro">25 tappe da correre dove vuoi, in solitaria o in compagnia. Dopo ogni corsa, spunta la tua casella sul calendario.</p>
       <button type="button" class="primary" id="hero-action">Partecipa alla challenge</button>
     </div>
   </section>
@@ -42,6 +48,7 @@
         <p id="stages">0 di 25 tappe completate</p>
       </div>
       <div class="score-extra"><p class="score-note" id="score-note">Iscriviti per iniziare a tenere il conto.</p><button class="darkbtn" id="score-action" type="button">Entra nella challenge</button></div>
+      <button id="share-progress" class="share-progress" type="button" aria-haspopup="dialog" aria-controls="share-dialog">Condividi i tuoi progressi <span aria-hidden="true">↗</span></button>
     </aside>
     <section id="calendario" class="calendar">
       <p class="eyebrow muted">DICEMBRE 2026</p><h2>Il calendario<span class="title-dot" aria-hidden="true">.</span></h2>
@@ -86,15 +93,30 @@
 <footer><div class="shell foot"><a class="brand" href="#inizio" aria-label="K Run Club, inizio"><img class="brand-logo" src="./assets/krun-lockup.png" width="634" height="297" alt="K Run Club by Kratere"></a>
   <a class="social foot-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a></div></footer>
 <nav class="dock" aria-label="Navigazione rapida"><a href="#contatore"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5a9.5 9.5 0 1 1 18 0M12 5.5V8M5.2 9l2 1.4m11.6-1.4-2 1.4M12 15l4-5"/><circle cx="12" cy="15" r="1.3"/></svg><span>Progressi</span></a><a href="#calendario"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-14 4h3m4 0h3m-10 3h3"/></svg><span>Calendario</span></a><a href="#gruppo"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M3 20v-1.6a6 6 0 0 1 12 0V20M16 5.2a3.1 3.1 0 0 1 0 6m2 3a5 5 0 0 1 3 4.7V20"/></svg><span>Classifica</span></a></nav>
+<dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading">
+  <div class="share-sheet">
+    <header class="share-heading">
+      <h2 id="share-heading" tabindex="-1" autofocus>La tua Story</h2>
+      <form method="dialog"><button type="submit" class="close" aria-label="Chiudi anteprima">×</button></form>
+    </header>
+    <div class="share-frame" aria-busy="false"><img id="share-preview" alt="" hidden></div>
+    <p id="share-status" class="share-status" role="status"></p>
+    <div class="share-actions">
+      <a id="share-download" class="primary" download hidden>Scarica la Story</a>
+      <button type="button" id="share-native" class="outline" hidden>Condividi…</button>
+    </div>
+    <p class="share-tip" id="share-tip" hidden>Per pubblicarla su Instagram, scegli l’immagine dalla galleria quando crei una Storia. Su iPhone puoi tenere premuta l’anteprima per salvarla in Foto.</p>
+  </div>
+</dialog>
 <dialog id="rules-dialog" aria-labelledby="rules-title">
   <div class="modal-body">
     <form method="dialog"><button class="close" type="submit" aria-label="Chiudi le regole">×</button></form>
     <p class="eyebrow muted">1–25 DICEMBRE 2026</p>
     <h2 id="rules-title" tabindex="-1" autofocus>Le regole della challenge</h2>
-    <p class="rules-intro">Si parte il 1° dicembre con 4 km. Il giorno di Natale si chiude con gli ultimi 5. In mezzo, una tappa al giorno per arrivare a 100 km.</p>
+    <p class="rules-intro">Dal 1° al 25 dicembre, il calendario ti propone 25 tappe per un totale di 100 km. Completa le distanze entro Natale, in solitaria o in compagnia.</p>
     <ol class="rules-list">
       <li><h3>Iscriviti alla challenge</h3><p>Iscriviti con nome, cognome e nickname. Conserva il tuo codice personale per ritrovare le tue corse se cambi dispositivo.</p></li>
-      <li><h3>Corri la distanza del giorno</h3><p>Guarda quanti chilometri prevede la casella e corrili al tuo ritmo. Se fai qualche chilometro in più, per la challenge vale la distanza indicata.</p></li>
+      <li><h3>Corri la distanza della tappa</h3><p>Guarda quanti chilometri prevede la casella e corrili al tuo ritmo. Se fai qualche chilometro in più, per la challenge vale la distanza indicata.</p></li>
       <li><h3>Spunta la tappa dopo la corsa</h3><p>Tocca la casella quando hai completato i chilometri previsti. Ogni tappa conta una volta sola. Hai spuntato quella sbagliata? Toccala di nuovo per correggere il totale.</p></li>
       <li><h3>Segui la classifica</h3><p>Chi ha completato più chilometri è più in alto. A parità di chilometri, i nickname compaiono in ordine alfabetico. Tocca un nickname per vedere il profilo e le tappe completate.</p></li>
     </ol>

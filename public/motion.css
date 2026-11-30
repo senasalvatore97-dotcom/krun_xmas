@@ -1,0 +1,173 @@
+/* K Run Club · December */
+:root {
+  --motion-ease: cubic-bezier(.2, .78, .22, 1);
+}
+body {
+  background: radial-gradient(ellipse at 86% 28%, #24232555, transparent 34rem), #0c0c0d;
+}
+.mast { background: #101011; border-bottom-color: #ffffff19 }
+.headnav { font-size: .9rem }
+.head-social { color: #bdbbbd }
+.hero.glass {
+  border-radius: clamp(18px, 2.8vw, 34px);
+  border-color: #9c9b9d48;
+  background: radial-gradient(ellipse at 79% 33%, #59575b 0, #2c2b2e 25%, transparent 57%),
+              linear-gradient(118deg, #151517, #171719 40%, #09090a 95%);
+  box-shadow: inset 0 1px 0 #ffffff24, 0 19px 42px -26px #000;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.hero::before {
+  left: 3%; right: 3%; height: 1px;
+  background: linear-gradient(90deg, transparent, #fffc 38%, #ff797d 72%, transparent);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: auto 0 0;
+  height: 24%;
+  background: linear-gradient(transparent, #07070966);
+}
+.herotext {
+  container-type: inline-size;
+  width: 58%;
+  padding: clamp(49px, 5.2vw, 80px) 0 clamp(42px, 4.8vw, 72px) clamp(28px, 4.2vw, 64px);
+}
+.date-label { color: #e6e3e3; font-size: .75rem; letter-spacing: .12em }
+.hero h1 {
+  margin: clamp(29px, 3vw, 45px) 0 19px;
+  font-size: clamp(4.5rem, 8.65vw, 8rem);
+  font-weight: 900;
+  font-stretch: 82%;
+  letter-spacing: -.075em;
+  line-height: .84;
+}
+.hero h1 em { color: #d3d0d1 }
+.hero h1 span { font-size: .79em }
+@supports (font-size: 1cqi) {
+  .hero h1 span { font-size: min(.91em, 14cqi) }
+}
+.intro { max-width: 39ch; color: #d8d6d7; line-height: 1.48; margin-bottom: 25px }
+.hero .primary { padding-inline: 1.4rem; box-shadow: inset 0 1px 0 white, 0 6px 24px #0005 }
+.art {
+  inset: 0 -3% 0 43%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 13%);
+  mask-image: linear-gradient(90deg, transparent, black 13%);
+}
+.art::before {
+  opacity: .43;
+  background: repeating-linear-gradient(124deg, #e1dee20d 0 1px, transparent 1px 6px);
+  -webkit-mask-image: linear-gradient(142deg, transparent, black 42%, transparent 84%);
+  mask-image: linear-gradient(142deg, transparent, black 42%, transparent 84%);
+}
+.art::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 79% 13%, #f9f8ff21, transparent 38%),
+              linear-gradient(115deg, transparent 55%, #fff1 58%, transparent 61%);
+}
+.light-pool {
+  width: 120%; height: 115%;
+  background: radial-gradient(ellipse at 64% 38%, #f8f2f438, transparent 54%),
+              radial-gradient(ellipse at 91% 87%, #be27322a, transparent 40%);
+}
+.speedway {
+  width: 123%; height: 79%; max-height: 370px;
+  transform: translate3d(6%, var(--track-drift, 0px), 0) rotate(-32deg) skewX(-9deg);
+}
+.speedway i {
+  padding: clamp(2px, .34vw, 5px);
+  background: linear-gradient(160deg, #f8f8fbdd 4%, #a8a6ab 15%, #47464a 29%, #d2ced2 45%, #faf9fc 58%, #454449 68%, #b4b1b8 86%, #f4f3f6 96%);
+}
+.speedway i:nth-child(1) { opacity: .45 }
+.speedway i:nth-child(2) { opacity: .8 }
+.speedway i:nth-child(3) { padding: clamp(2px, .34vw, 5px); opacity: .95 }
+.speedway i:nth-child(4) {
+  opacity: .92;
+  background: linear-gradient(158deg, #e2dee2 3%, #a1a0a5 18%, #373639 32%, #ece9ea 50%, #fc5865 68%, #5f1925 79%, #c1bdc0);
+}
+.monogram {
+  width: clamp(145px, 20.5vw, 290px);
+  transform: translate3d(5%, var(--mark-drift, 0px), 0) rotate(-10deg) skewY(-2deg);
+  filter: drop-shadow(4px 13px 5px #08080bbd) drop-shadow(0 1px 0 #ffffffd9);
+}
+@supports ((mask-image: url("")) or (-webkit-mask-image: url(""))) {
+  .raised-mark { transform: translate(4px, 6px); background: linear-gradient(145deg, #a4a3a7, #29272c 49%, #6b676b 82%) }
+  .metal-mark {
+    background: linear-gradient(148deg, #a4a3a8 2%, #f6f5f8 21%, white 31%, #828088 43%, #efedf0 49%, #fafafa 55%, #96929a 67%, #e8e7ea 78%, #c4c0c6 99%);
+  }
+}
+.rules-strip {
+  background: linear-gradient(100deg, #1d1d1f, #131315);
+  border-color: #ffffff25;
+  padding-block: 9px;
+}
+.rules-link { text-decoration-color: #b5b2b4 }
+h2 .title-dot { margin-left: .015em }
+.calendar h2, .groupintro h2 {
+  font-size: clamp(2.55rem, 4.85vw, 4.15rem);
+  letter-spacing: -.072em;
+}
+.score.glass, .panel.glass {
+  background: linear-gradient(135deg, #29292b 0%, #1b1b1d 56%, #171719);
+  border-color: #ffffff22;
+  box-shadow: inset 0 1px 0 #ffffff16, 0 12px 30px -20px #000;
+}
+.score.glass::before {
+  content: ""; position: absolute; inset: 0 12% auto;
+  height: 1px; background: linear-gradient(90deg, transparent, #c2b8ba70, #ea666d88, transparent);
+}
+.day { background: linear-gradient(140deg, #242426, #141416); border-color: #ffffff29 }
+.day[aria-checked="true"] { background: linear-gradient(140deg, #403134, #252123 60%, #211e20); border-color: #d164708f }
+.day .distance { font-variant-numeric: tabular-nums }
+.day[aria-current="date"] { border-color: #e2dce0aa }
+.paneltitle { border-bottom-color: #ffffff24 }
+.groupintro { padding-top: 5px }
+.dock { border-color: #ffffff36 }
+@media (min-width: 751px) {
+  .hero { margin-top: clamp(22px, 2.5vw, 38px) }
+  .two-col { margin-block: clamp(50px, 5.1vw, 74px) }
+  .community { padding-top: clamp(36px, 4vw, 56px) }
+  .day { min-height: clamp(84px, 7.6vw, 110px); padding: clamp(10px, .94vw, 15px) }
+  .day .distance { font-size: clamp(1.7rem, 2.6vw, 2.4rem) }
+}
+@media (max-width: 750px) {
+  .hero.glass { display: flex; flex-direction: column; background: linear-gradient(154deg, #363439, #161619 48%, #101011 88%) }
+  .art {
+    position: relative; inset: auto; width: 100%; height: clamp(146px, 39vw, 236px); max-height: none;
+    -webkit-mask-image: linear-gradient(black 80%, transparent);
+    mask-image: linear-gradient(black 80%, transparent);
+  }
+  .speedway { width: 109%; height: 106%; max-height: none; transform: translate3d(14%, var(--track-drift, 0px), 0) rotate(-24deg) skewX(-9deg) }
+  .monogram { width: clamp(96px, 22vw, 145px); margin: 0; transform: translate3d(12%, var(--mark-drift, 0px), 0) rotate(-10deg) skewY(-2deg) }
+  .herotext { width: 100%; padding: 5px clamp(19px, 4.9vw, 32px) clamp(21px, 4.9vw, 31px) }
+  .hero h1 { font-size: clamp(3.2rem, 12.8vw, 5.4rem); margin: 20px 0 14px }
+  .intro { max-width: 44ch; margin-bottom: 20px; font-size: .98rem }
+  .two-col { gap: 30px }
+  .rules-strip { padding-block: 7px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes krun-arrive {
+    from { opacity: .3; transform: translateY(14px) }
+    to { opacity: 1; transform: translateY(0) }
+  }
+  .herotext > * { animation: krun-arrive .6s var(--motion-ease) backwards }
+  .herotext h1 { animation-delay: 50ms }
+  .herotext .intro { animation-delay: 100ms }
+  .herotext .primary { animation-delay: 140ms }
+  .krun-revealed { animation: krun-arrive .52s var(--motion-ease) backwards }
+  .krun-revealed:focus-within { animation: none }
+  .rules-link span, .primary, .darkbtn, .outline, .day, .runner-button::after {
+    transition: transform .24s var(--motion-ease), translate .24s var(--motion-ease), border-color .2s, box-shadow .2s, background-color .2s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .primary:hover, .darkbtn:hover, .outline:hover { transform: translateY(-2px) }
+    .day:hover { transform: translateY(-2px); border-color: #d5ced0a3 }
+    .rules-link:hover span, .runner-button:hover::after { translate: 3px 0 }
+  }
+  :where(.primary, .darkbtn, .outline, .day):active { transform: translateY(1px) }
+}
+@media (forced-colors: active) {
+  .art { opacity: .3 }
+  .day[aria-checked="true"] { border-color: Highlight }
+}

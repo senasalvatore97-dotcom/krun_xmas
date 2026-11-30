@@ -1,0 +1,89 @@
+.share-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 8px 12px 8px 16px;
+  border: 1px solid #ffffff3d;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #313131, #191919);
+  color: #f7f7f7;
+  font-size: .96rem;
+  font-weight: 720;
+  line-height: 1.2;
+  text-align: left;
+}
+.share-progress span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fa6267;
+  color: #160708;
+  font-size: 1.1rem;
+}
+@media (hover: hover) {
+  .share-progress:hover { background: #353535; border-color: #ffffff83 }
+}
+
+#share-dialog {
+  width: min(458px, calc(100% - 24px));
+  max-height: 92vh;
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  border-color: #ffffff3b;
+  background: linear-gradient(155deg, #282828, #151515 53%, #101010);
+}
+.share-sheet { padding: clamp(16px, 3.2vw, 26px) }
+.share-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.share-heading h2 {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.7vw, 2.2rem);
+  line-height: 1.15;
+}
+.share-heading .close { position: static; display: block; border-radius: 50% }
+.share-frame {
+  position: relative;
+  width: min(100%, 35vh, 310px);
+  width: min(100%, 35dvh, 310px);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 9px;
+  outline: 1px solid #ffffff20;
+  background: #0c0c0c;
+  box-shadow: 0 10px 24px #0005;
+}
+.share-frame[aria-busy="true"]::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 12px);
+  border: 2px solid #565656;
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: story-spinner .8s linear infinite;
+}
+@keyframes story-spinner { to { transform: rotate(1turn) } }
+#share-preview { display: block; width: 100%; height: 100%; object-fit: contain; -webkit-touch-callout: default }
+.share-status, .share-tip { color: var(--muted); line-height: 1.4; font-size: .88rem; text-align: center }
+.share-status:not(:empty), .share-tip { margin-top: 10px }
+.share-status:empty { display: none }
+.share-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.share-actions > :not([hidden]) { display: inline-flex; flex: 1 1 auto; justify-content: center; align-items: center; min-height: 44px; margin-top: 14px }
+@media (max-width: 750px) {
+  .share-progress { grid-column: 1 / -1; margin-top: 4px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-frame[aria-busy="true"]::before { animation: none }
+}

@@ -134,6 +134,7 @@ rulesDialog.addEventListener("click", event => {
 
 function paint(data) {
   me = data.me;
+  window.updateKRunShare(me);
   const km = me?.total || 0;
   const days = new Set(me?.days || []);
   $("km").textContent = km;
