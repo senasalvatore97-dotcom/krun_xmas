@@ -137,7 +137,9 @@ function paint(data) {
   const km = me?.total || 0;
   const days = new Set(me?.days || []);
   $("km").textContent = km;
-  $("progress").value = km;
+  const progress = $("progress");
+  progress.style.setProperty("--progress-width", km + "%");
+  progress.setAttribute("aria-valuenow", String(km));
   $("stages").textContent = days.size + " di 25 tappe completate";
   $("score-name").textContent = me?.name || "La tua corsa";
   $("score-note").textContent = me

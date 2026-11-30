@@ -231,10 +231,22 @@ h2 { font-size: clamp(2.15rem,4vw,3.25rem); font-weight: 780; letter-spacing: -.
 .score-number { display: flex; align-items: baseline; gap: 11px; font-variant-numeric: tabular-nums }
 #km { font-size: clamp(3.2rem,7vw,5.5rem); font-weight: 815; letter-spacing: -.09em; line-height: .96; color: #f8f8f8; text-shadow: 0 0 25px #e3e3e320 }
 .goal { font-size: 1.04rem; color: #cacaca }
-progress { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 9px; overflow: hidden; margin: 17px 0 8px; border-radius: 30px; border: 0; background: #4a4a4a; color: var(--silver); accent-color: var(--silver) }
-progress::-webkit-progress-bar { background: #4a4a4a; border-radius: 30px }
-progress::-webkit-progress-value { background: linear-gradient(90deg,#b8b8b8,#f1f1f1); border-radius: 30px }
-progress::-moz-progress-bar { background: var(--silver); border-radius: 30px }
+.km-progress {
+  height: 9px;
+  margin: 17px 0 8px;
+  overflow: hidden;
+  border-radius: 30px;
+  background: #424242;
+}
+.km-progress::before {
+  content: "";
+  display: block;
+  width: var(--progress-width, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c41632 0%, #ef3448 55%, #ff7477 100%);
+  transition: width 650ms cubic-bezier(.22, .61, .36, 1);
+}
 #stages { font-size: .93rem; color: #d5d5d5 }
 .score-extra { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line) }
 .score-note { font-size: .95rem }
@@ -339,7 +351,7 @@ input::placeholder { color: #a6a6a6 }
   #km { font-size: 2.8rem }
   .goal { font-size: .86rem }
   .progress-block { grid-area: progress }
-  progress { margin: 2px 0 5px; height: 7px }
+  .km-progress { margin: 2px 0 5px; height: 7px }
   #stages { font-size: .86rem }
   .score-extra { display: none }
   .day { padding: 11px 9px; min-height: 78px }
@@ -415,6 +427,8 @@ input::placeholder { color: #a6a6a6 }
   dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: #0b0b0b }
 }
 @media (forced-colors: active) {
+  .km-progress { outline: 1px solid CanvasText; background: Canvas }
+  .km-progress::before { forced-color-adjust: none; background: Highlight }
   .day[aria-checked="true"] { border: 2px solid Highlight }
   .day[aria-checked="true"] .check::after { border-color: ButtonText }
 }
