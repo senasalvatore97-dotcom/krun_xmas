@@ -173,6 +173,11 @@ h1 span { display: inline-block; font-style: italic; padding-right: .11em }
   border-radius: 15px;
   background: #191919;
 }
+.rules-strip.code-recovery { margin: 0 0 30px; padding-block: 16px; row-gap: 12px }
+.code-recovery p { color: var(--muted); font-size: .93rem; margin-top: 3px }
+@media (max-width: 520px) {
+  .code-recovery .outline { width: 100% }
+}
 .rules-strip h2 { margin: 0; font-size: 1.05rem; line-height: 1.35; letter-spacing: -.025em }
 .rules-link {
   display: inline-flex;

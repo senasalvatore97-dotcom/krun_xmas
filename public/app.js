@@ -133,7 +133,14 @@ rulesDialog.addEventListener("click", event => {
 });
 
 function paint(data) {
+  const previousId = me?.id;
   me = data.me;
+  const recovery = $("code-recovery");
+  if (recovery) recovery.hidden = !me;
+  if (previousId !== me?.id && dialog.open && !$("profile").hidden) {
+    $("private-code").textContent = "";
+    dialog.close();
+  }
   window.updateKRunShare?.(me);
   const km = me?.total || 0;
   const days = new Set(me?.days || []);
@@ -207,19 +214,24 @@ function entry(which) {
 }
 function showProfile(code, welcome = false) {
   $("entry").hidden = true; $("profile").hidden = false;
-  $("modal-heading").textContent = welcome ? "Sei in gara!" : "Il tuo profilo";
+  $("modal-heading").textContent = welcome ? "Sei in gara!" : "Il tuo codice personale";
   $("private-code").textContent = formatCode(code);
   $("code-status").textContent = "";
   show();
   $("copy").focus();
 }
-async function account(guestMode) {
-  if (writing) return;
-  if (!me) { entry(guestMode); return; }
+async function recoverCode() {
+  if (!me || writing) return;
+  const runnerId = me.id;
   try {
     const data = await request("/api/code", "POST", {});
-    showProfile(data.code);
+    if (me?.id === runnerId) showProfile(data.code);
   } catch (error) { toast(error.message); await refresh(true); }
+}
+function account(guestMode) {
+  if (writing) return;
+  if (me) return recoverCode();
+  entry(guestMode);
 }
 function goToCalendar() {
   $("calendario").scrollIntoView({block:"start"});
@@ -227,6 +239,7 @@ function goToCalendar() {
 }
 $("hero-action").addEventListener("click", () => me ? goToCalendar() : account("join"));
 $("account").addEventListener("click", () => account("login"));
+$("recover-code")?.addEventListener("click", recoverCode);
 $("score-action").addEventListener("click", () => account("join"));
 $("switch-mode").addEventListener("click", () => { if (!writing) entry(mode === "join" ? "login" : "join"); });
 $("close").addEventListener("click", () => { if (!writing) dialog.close(); });
