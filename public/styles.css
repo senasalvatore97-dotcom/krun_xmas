@@ -480,3 +480,29 @@ input::placeholder { color: #a6a6a6 }
 .run-detail .remove-run { justify-self: start; margin: 0; font-size: .85rem }
 #km.fractional { font-size: clamp(2.2rem,4.4vw,3.8rem) }
 @media (max-width: 700px) { #km.fractional { font-size: 2rem } }
+
+.home-guide-link { margin-bottom: 12px; font-size: .9rem }
+#home-guide {
+  position: fixed;
+  inset: auto 0 max(8px, env(safe-area-inset-bottom, 0px));
+  margin: 0 auto;
+  width: min(440px, calc(100% - 16px));
+  max-height: 88vh;
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px));
+  overscroll-behavior: contain;
+}
+.home-guide-body { position: relative; padding: 22px clamp(18px, 5vw, 26px) 18px }
+.home-guide-heading { display: flex; align-items: center; gap: 12px; padding-right: 28px }
+.home-guide-heading img { flex: none; border: 1px solid var(--line); border-radius: 12px }
+#home-guide-title { margin: 0; text-wrap: balance; outline: none; font-size: clamp(1.35rem, 5vw, 1.65rem); line-height: 1.08; letter-spacing: -.04em }
+#home-guide-browser { margin-top: 14px; color: var(--muted) }
+.home-guide-steps { list-style: decimal; margin: 18px 0; padding-inline-start: 1.4rem; color: var(--muted); line-height: 1.4 }
+.home-guide-steps li { padding-inline-start: .25rem }
+.home-guide-steps li + li { margin-top: .65rem }
+.home-guide-steps li::marker { color: var(--red); font-weight: 700 }
+.home-guide-steps strong, .home-guide-steps .icon { color: var(--ink) }
+.home-guide-steps .icon { width: 1.12em; height: 1.12em; vertical-align: -.1em }
+@media (prefers-reduced-motion: no-preference) {
+  #home-guide[open] { animation: home-guide-in .28s cubic-bezier(.2,.8,.2,1) }
+  @keyframes home-guide-in { from { opacity: 0; transform: translateY(36px) } to { opacity: 1; transform: translateY(0) } }
+}

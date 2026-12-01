@@ -6,6 +6,11 @@
   <meta name="description" content="100 km in 25 tappe da completare entro Natale. Corri dove vuoi, segna le tue tappe e condividi i progressi della challenge K Run.">
   <title>Dicembre di corsa · K Run Club</title>
   <link rel="icon" href="./assets/krun-mark.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/krun-home.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="K Run">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="preload" href="./assets/archivo.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./motion.css">
@@ -14,6 +19,7 @@
   <script defer src="./share.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./motion.js"></script>
+  <script defer src="./home-guide.js"></script>
 </head>
 <body>
 <a class="skip" href="#calendario">Vai al calendario</a>
@@ -114,8 +120,26 @@
   </section>
 </main>
 <footer><div class="shell foot"><a class="brand" href="#inizio" aria-label="K Run Club, inizio"><img class="brand-logo" src="./assets/krun-lockup.png" width="634" height="297" alt="K Run Club by Kratere"></a>
-  <a class="social foot-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a></div></footer>
+  <a class="social foot-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a></div>
+  <div class="shell"><button id="open-home-guide" class="rules-link home-guide-link" type="button" aria-controls="home-guide" aria-haspopup="dialog" hidden>Aggiungi K Run alla Home</button></div>
+</footer>
 <nav class="dock" aria-label="Navigazione rapida"><a href="#contatore"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5a9.5 9.5 0 1 1 18 0M12 5.5V8M5.2 9l2 1.4m11.6-1.4-2 1.4M12 15l4-5"/><circle cx="12" cy="15" r="1.3"/></svg><span>Progressi</span></a><a href="#calendario"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-14 4h3m4 0h3m-10 3h3"/></svg><span>Calendario</span></a><a href="#gruppo"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.3"/><path d="M3 20v-1.6a6 6 0 0 1 12 0V20M16 5.2a3.1 3.1 0 0 1 0 6m2 3a5 5 0 0 1 3 4.7V20"/></svg><span>Classifica</span></a></nav>
+<dialog id="home-guide" aria-labelledby="home-guide-title">
+  <div class="home-guide-body">
+    <form method="dialog"><button class="close" type="submit" aria-label="Chiudi la guida">×</button></form>
+    <div class="home-guide-heading">
+      <img src="./assets/krun-home.png" width="48" height="48" alt="">
+      <h2 id="home-guide-title" tabindex="-1" autofocus>Aggiungi K Run alla Home</h2>
+    </div>
+    <p id="home-guide-browser" hidden>Per seguire questi passaggi, apri prima questa pagina in Safari.</p>
+    <ol class="home-guide-steps">
+      <li>In Safari tocca <strong>Condividi</strong> <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V3m-4 4 4-4 4 4M7.5 10H5v11h14V10h-2.5"/></svg>. Lo trovi anche nel menu <strong>Altro</strong>.</li>
+      <li>Scorri le opzioni e scegli <strong>Aggiungi alla schermata Home</strong>.</li>
+      <li>Se compare <strong>Apri come app web</strong>, attivalo. Poi tocca <strong>Aggiungi</strong>.</li>
+    </ol>
+    <form method="dialog"><button class="primary full" type="submit">Ho capito</button></form>
+  </div>
+</dialog>
 <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading">
   <div class="share-sheet">
     <header class="share-heading">
