@@ -42,7 +42,7 @@ export function checkActivity(fields, requiredKm, receivedAt) {
   const metres = amount * (unit === "m" ? 1 : /^mi/.test(unit) ? 1609.344 : 1000);
   const today = rome.format(receivedAt);
   const date = activityDate(fields.date, today);
-  if (!date) throw new VerificationError("La data è illeggibile. Includi la data della corsa, anche «Oggi» o «Ieri».");
+  if (!date) throw new VerificationError("La data della corsa è illeggibile. Scegli un riepilogo in cui sia visibile.");
   if (date < "2026-12-01" || date > "2026-12-25")
     throw new VerificationError("Per questa challenge serve una corsa dal 1° al 25 dicembre 2026.");
   if (date > today) throw new VerificationError("La data della corsa è nel futuro. Controlla il riepilogo.");
