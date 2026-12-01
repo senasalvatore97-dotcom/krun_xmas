@@ -481,7 +481,7 @@ input::placeholder { color: #a6a6a6 }
 #km.fractional { font-size: clamp(2.2rem,4.4vw,3.8rem) }
 @media (max-width: 700px) { #km.fractional { font-size: 2rem } }
 
-.home-guide-link { margin-bottom: 12px; font-size: .9rem }
+.home-guide-link { display: block; width: fit-content; margin: 0 auto 12px; font-size: .9rem }
 #home-guide {
   position: fixed;
   inset: auto 0 max(8px, env(safe-area-inset-bottom, 0px));
