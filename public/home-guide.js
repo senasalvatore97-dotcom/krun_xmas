@@ -13,7 +13,10 @@
   const safari = /Version\/.*Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|Instagram|FBAN|FBAV/i.test(ua);
   document.getElementById("home-guide-browser").hidden = safari;
   link.hidden = false;
-  link.addEventListener("click", () => guide.showModal());
+  link.addEventListener("click", () => {
+    stopCountdown();
+    guide.showModal();
+  });
   function rememberDismissal() {
     try { localStorage.setItem(dismissalKey, "1"); } catch { /* Storage is optional. */ }
   }
@@ -26,14 +29,45 @@
     }
   });
 
-  function showOnVisit() {
-    if (document.hidden || document.querySelector("dialog[open]")) return;
-    try { if (localStorage.getItem(dismissalKey)) return; } catch { /* Private browsing. */ }
-    guide.showModal();
+  function dismissed() {
+    try { return localStorage.getItem(dismissalKey) === "1"; } catch { return false; }
   }
-  if (document.hidden) {
-    document.addEventListener("visibilitychange", showOnVisit, {once: true});
-  } else {
-    showOnVisit();
+
+  let remaining = 20_000;
+  let startedAt;
+  let timer = null;
+
+  function stopCountdown() {
+    clearTimeout(timer);
+    timer = null;
+    document.removeEventListener("visibilitychange", scheduleGuide);
+    document.removeEventListener("close", scheduleGuide, true);
+  }
+
+  function canShowGuide() {
+    return !document.hidden && !document.querySelector("dialog[open]");
+  }
+
+  function scheduleGuide() {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+      remaining = Math.max(0, remaining - (performance.now() - startedAt));
+    }
+    if (!canShowGuide()) return;
+    startedAt = performance.now();
+    timer = setTimeout(() => {
+      timer = null;
+      remaining = 0;
+      if (!canShowGuide()) return;
+      stopCountdown();
+      if (!dismissed()) guide.showModal();
+    }, Math.max(remaining, 1_000));
+  }
+
+  if (!dismissed()) {
+    document.addEventListener("visibilitychange", scheduleGuide);
+    document.addEventListener("close", scheduleGuide, true);
+    scheduleGuide();
   }
 })();
