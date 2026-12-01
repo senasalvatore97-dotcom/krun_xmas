@@ -101,27 +101,27 @@ function fixture(t, today = "2026-12-25") {
   return {...user, db, env, submit, set, reads: () => reads, setToday: d => { date = d; }};
 }
 
-test("several short runs fill the oldest day first, retain partial metres and cap at the activity date", async t => {
+test("several short runs fill the oldest day first, retain partial stages and cap at the activity date", async t => {
   const f = fixture(t, "2026-12-02");
   assert.equal((await f.upload()).status, 401);
   assert.equal(f.reads(), 0);
   await f.join();
   assert.equal((await f.send("/api/days/2", "PUT", {done: true})).status, 422);
-  assert.deepEqual(await f.submit("2026-12-02", "1.25 km", 1), {ok: true, changed: true, days: [], creditedKm: 1.25});
-  assert.deepEqual(await f.submit("2026-12-02", "3,75 km", 2), {ok: true, changed: true, days: [1], creditedKm: 3.75});
+  assert.deepEqual(await f.submit("2026-12-02", "1.25 km", 1), {ok: true, changed: true, days: [], creditedKm: 1});
+  assert.deepEqual(await f.submit("2026-12-02", "3,75 km", 2), {ok: true, changed: true, days: [1], creditedKm: 3});
   let state = await f.getState();
-  assert.equal(state.me.debt, 1);
-  assert.equal(state.me.partial, 1);
-  assert.equal(state.me.total, 5);
+  assert.equal(state.me.debt, 2);
+  assert.equal(state.me.partial, 0);
+  assert.equal(state.me.total, 4);
   assert.equal(state.me.due, 6);
-  assert.equal(state.runners[0].total, 5);
+  assert.equal(state.runners[0].total, 4);
   assert.deepEqual((await f.submit("2026-12-02", "10 km", 3)).days, [2]);
   assert.deepEqual(await (await f.upload(3)).json(), {ok: true, changed: false});
   assert.equal((await f.upload(4)).status, 409);
   const profile = await f.getProfile();
   assert.equal(profile.runs.length, 3);
   assert.equal(profile.runs[0].actualMetres, 10000);
-  assert.equal(profile.runs[0].km, 1);
+  assert.equal(profile.runs[0].km, 2);
   assert.equal(profile.total, 6);
   assert.equal(profile.count, 2);
   assert.equal((await f.submit("2026-12-02", "100 km", 5)).creditedKm, 0);
@@ -134,6 +134,36 @@ test("several short runs fill the oldest day first, retain partial metres and ca
   assert.equal((await f.submit("2026-12-03", "6 km", 6)).creditedKm, 6);
   f.set("2026-12-04", "100 km");
   assert.equal((await f.upload(7)).status, 422);
+});
+
+test("each run is rounded down before daily aggregation, including previously saved runs", async t => {
+  const f = fixture(t, "2026-12-04");
+  await f.join();
+  await f.submit("2026-12-01", "4,04 km", 1);
+  let state = await f.getState();
+  assert.equal(state.me.total, 4);
+  assert.equal(state.me.partial, 0);
+  assert.deepEqual(state.me.days, [1]);
+  assert.equal(state.events[0].km, 4);
+  await f.submit("2026-12-02", "0,99 km", 2);
+  assert.equal((await f.submit("2026-12-02", "1,99 km", 3)).creditedKm, 1);
+  state = await f.getState();
+  assert.equal(state.me.total, 5);
+  assert.equal(state.me.partial, 1);
+  assert.deepEqual(state.me.days, [1]);
+  // Simulate a run already stored by the old release, with its original exact metres.
+  f.db.prepare("INSERT INTO kr26_runs(runner_id, day, metres, uploaded_at) VALUES (1,3,4500,?)").bind(Date.now()).first();
+  state = await f.getState();
+  assert.equal(state.me.total, 9);
+  assert.equal(state.me.debt, 7);
+  assert.equal(state.me.partial, 3);
+  assert.equal(state.runners[0].total, 9);
+  assert.equal(state.events.reduce((sum, e) => sum + e.km, 0), 9);
+  const profile = await f.getProfile();
+  assert.equal(profile.total, 9);
+  assert.deepEqual(profile.runs.map(r => [r.actualMetres, r.km]), [[4500,4],[1990,1],[990,0],[4040,4]]);
+  await f.remove(profile.runs[0].id);
+  assert.equal((await f.getState()).me.total, 5);
 });
 
 test("pace belongs to one diary entry and re-reading the same screenshot can fill a missing pace only once", async t => {
@@ -204,10 +234,10 @@ test("out of order uploads, retries, concurrent runs and owner-only corrections 
   const together = await Promise.all([f.upload(3), f.upload(3)]);
   const results = await Promise.all(together.map(r => r.json()));
   assert.deepEqual(results.map(r => r.changed).sort(), [false,true]);
-  assert.equal((await f.getState()).me.total, 11.501);
+  assert.equal((await f.getState()).me.total, 11);
   assert.doesNotMatch(JSON.stringify((await f.getState()).events), /actualMetres|image_key/);
   assert.equal((await f.submit("2026-12-03", "2 km", 4)).creditedKm, 2);
-  assert.equal((await f.getState()).me.total, 13.501);
+  assert.equal((await f.getState()).me.total, 13);
 });
 
 test("existing verified, grouped and undated results migrate once and use the same date ceilings", async t => {

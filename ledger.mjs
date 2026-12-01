@@ -17,8 +17,12 @@ export function completedDays(balance) {
   return days;
 }
 
-// Rows must be ordered by activity date. The daily ceiling clips surplus permanently.
-export function addMetres(balance, day, metres) { return Math.min(balance + metres, quota(day)); }
+function wholeKilometreMetres(metres) { return Math.floor(metres / 1000) * 1000; }
+
+// Each run contributes only whole kilometres. Daily rows already sum individually rounded runs.
+export function addMetres(balance, day, metres) {
+  return Math.min(balance + wholeKilometreMetres(metres), quota(day));
+}
 export function balanceOf(rows) {
   return rows.reduce((balance, row) => addMetres(balance, row.day, row.metres), 0);
 }
@@ -79,8 +83,11 @@ export async function setupLedger(db) {
   ]);
 }
 
+// Round each saved run before aggregation; the original distances remain available in the diary.
+const dailyCredited = "SELECT runner_id, day, SUM(metres - metres % 1000) AS metres FROM kr26_runs";
+
 export function dailyRows(db, id) {
-  return db.prepare("SELECT day, metres FROM kr26_daily WHERE runner_id = ? ORDER BY day").bind(id);
+  return db.prepare(dailyCredited + " WHERE runner_id = ? GROUP BY runner_id, day ORDER BY day").bind(id);
 }
 
 export async function runnerProfile(db, id) {
@@ -107,13 +114,13 @@ export async function runnerProfile(db, id) {
 export async function publicState(db, hash, now) {
   const [list, daily, recent] = await db.batch([
     db.prepare("SELECT id, name, credential = ? AS mine FROM kr26_runners").bind(hash),
-    db.prepare("SELECT runner_id, day, metres FROM kr26_daily ORDER BY runner_id, day"),
+    db.prepare(dailyCredited + " GROUP BY runner_id, day ORDER BY runner_id, day"),
     db.prepare(`WITH latest AS (
       SELECT id, runner_id, day, uploaded_at AS happened, 1 AS done, metres FROM kr26_runs WHERE uploaded_at IS NOT NULL
       UNION ALL SELECT id, runner_id, day, happened, 0, 0 FROM kr26_events WHERE done = 0
       ORDER BY happened DESC, id DESC LIMIT 20)
       SELECT e.*, r.name, CASE WHEN e.done = 1 THEN (
-        SELECT COALESCE(SUM(a.metres),0) FROM kr26_runs a WHERE a.runner_id = e.runner_id AND a.day = e.day
+        SELECT COALESCE(SUM(a.metres - a.metres % 1000),0) FROM kr26_runs a WHERE a.runner_id = e.runner_id AND a.day = e.day
           AND (COALESCE(a.uploaded_at,0), a.id) < (e.happened, e.id)) ELSE 0 END AS earlier
       FROM latest e JOIN kr26_runners r ON r.id = e.runner_id ORDER BY e.happened DESC, e.id DESC`)
   ]);
@@ -138,7 +145,7 @@ export async function publicState(db, hash, now) {
     const opening = openings.get(e.runner_id + "/" + e.day) || 0;
     const remaining = Math.max(0, quota(e.day) - opening - e.earlier);
     return {id: e.id, name: e.name, day: e.day, happened: e.happened, done: Boolean(e.done),
-      km: e.done ? Math.min(e.metres, remaining)/1000 : null};
+      km: e.done ? Math.min(wholeKilometreMetres(e.metres), remaining)/1000 : null};
   });
   return {today, me, runners, events};
 }
