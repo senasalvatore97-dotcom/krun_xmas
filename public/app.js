@@ -452,11 +452,11 @@ if (typeof window.matchMedia === "function") {
   const links = Array.from(document.querySelectorAll(".dock a"));
   const sections = links.map(link => document.getElementById(link.hash.slice(1)));
   function markSection() {
-    const line = Math.min(window.innerHeight * .42, 330);
+    // Use the same top inset as native anchor navigation, allowing for subpixel rounding.
+    const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 2;
     let active = null;
     for (const section of sections) {
-      const box = section.getBoundingClientRect();
-      if (box.top <= line && box.bottom > 0) active = section;
+      if (section.getBoundingClientRect().top <= line) active = section;
     }
     const last = sections[sections.length - 1];
     if (last.getBoundingClientRect().top < window.innerHeight &&
@@ -473,8 +473,10 @@ if (typeof window.matchMedia === "function") {
   const mobile = window.matchMedia("(max-width: 750px)");
   function layoutChange() {
     window.removeEventListener("scroll", scheduleMark);
+    window.removeEventListener("resize", scheduleMark);
     if (mobile.matches) {
       window.addEventListener("scroll", scheduleMark, {passive:true});
+      window.addEventListener("resize", scheduleMark);
       scheduleMark();
     }
   }
