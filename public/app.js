@@ -85,10 +85,10 @@ function paintGroup(runners, events) {
   for (const event of events) {
     const row = el("li", "event");
     const who = el("span", "who", event.name);
-    who.append(el("small", "", (event.done ? "Tappa completata" : "Spunta rimossa") + " · " + event.day + " dic"));
+    who.append(el("small", "", (event.done ? "Corsa registrata" : "Corsa rimossa") + " · " + event.day + " dic"));
     const time = el("time", "", dateFormatter.format(event.happened).replace(",", " ·"));
     time.dateTime = new Date(event.happened).toISOString();
-    row.append(el("span", event.done ? "chip" : "chip undo", (event.done ? "+" : "−") + event.km), who, time);
+    row.append(el("span", event.done ? "chip" : "chip undo", event.done ? "+" + runKmFormatter.format(event.km) : "−"), who, time);
     feed.append(row);
   }
   if (!events.length) feed.append(el("li", "empty", "Qui vedrai le corse man mano che il gruppo le segna."));
@@ -106,14 +106,14 @@ async function loadRunner(id) {
     const fullName = [details.firstName, details.lastName].filter(Boolean).join(" ");
     $("runner-fullname").textContent = fullName;
     $("runner-fullname").hidden = !fullName;
-    $("runner-km").textContent = details.total;
+    $("runner-km").textContent = runKmFormatter.format(details.total);
     $("runner-count").textContent = details.count ?? details.runs.length;
     const list = document.createDocumentFragment();
     for (const run of details.runs) {
       const row = el("li", "run-detail");
-      const stage = run.stages
-        ? "Tappe " + listStages(run.stages) + " · " + run.km + " km in classifica"
-        : "Tappa " + run.day + " · Obiettivo " + run.km + " km";
+      let stage = runKmFormatter.format(run.km) + " km accreditati";
+      if (run.stages.length === 1) stage += " · Tappa " + run.stages[0] + " completata";
+      if (run.stages.length > 1) stage += " · Tappe " + listStages(run.stages) + " completate";
       if (run.runDate && Number.isInteger(run.actualMetres)) {
         const heading = el("div", "run-heading");
         const date = el("time", "", runDateFormatter.format(new Date(run.runDate + "T00:00:00Z")));
@@ -122,12 +122,19 @@ async function loadRunner(id) {
         heading.append(date, el("strong", "", distance));
         row.append(heading, el("span", "run-meta", stage));
       } else {
-        row.append(el("strong", "", stage), el("span", "run-meta", "Data e distanza della corsa non disponibili."));
+        row.append(el("strong", "", "Registrazione precedente · Tappa " + run.legacyStage), el("span", "run-meta", stage), el("span", "run-meta", "Data e distanza effettive non disponibili."));
       }
       if (run.uploadedAt != null) {
-        const uploaded = el("time", "run-meta", "Caricata il " + uploadFormatter.format(run.uploadedAt));
+        const uploaded = el("time", "run-meta", (run.legacyStage ? "Registrata il " : "Caricata il ") + uploadFormatter.format(run.uploadedAt));
         uploaded.dateTime = new Date(run.uploadedAt).toISOString();
         row.append(uploaded);
+      }
+      if (id === me?.id && !$("runner-account-actions").hidden) {
+        const remove = el("button", "textbtn remove-run", "Rimuovi");
+        remove.type = "button";
+        remove.setAttribute("aria-label", "Rimuovi questa corsa dal diario");
+        remove.addEventListener("click", () => removeRun(run.id));
+        row.append(remove);
       }
       list.append(row);
     }
@@ -175,20 +182,35 @@ function paint(data) {
   window.updateKRunShare?.(me);
   const km = me?.total || 0;
   const days = new Set(me?.days || []);
-  $("km").textContent = km;
+  $("km").textContent = runKmFormatter.format(km);
+  $("km").classList.toggle("fractional", !Number.isInteger(km));
   const progress = $("progress");
   progress.style.setProperty("--progress-width", km + "%");
   progress.setAttribute("aria-valuenow", String(km));
   $("stages").textContent = days.size + " di 25 tappe completate";
   $("score-name").textContent = me?.name || "La tua corsa";
-  $("score-note").textContent = me
-    ? (km === 100 ? "Traguardo raggiunto. Hai corso tutti i 100 km!" : "Mancano " + (100 - km) + " km al traguardo.")
-    : "Iscriviti per iniziare a tenere il conto.";
+  let note = "Iscriviti per iniziare a tenere il conto.";
+  if (me) {
+    note = me.debt ? runKmFormatter.format(me.debt) + " km da recuperare" : "Sei in pari";
+    note += " · " + me.due + " km previsti finora";
+    if (km === 100) note = "Traguardo raggiunto. Hai completato tutti i 100 km!";
+  }
+  $("score-note").textContent = note;
   $("account").textContent = me ? "Il mio profilo" : "Accedi";
   $("score-action").textContent = me ? "Il mio codice personale" : "Entra nella challenge";
   $("hero-action").textContent = me ? "Segna la tua corsa" : "Partecipa alla challenge";
-  $("calendar-hint").textContent = me ? "Tocca una tappa per caricare la corsa. Con i km in più puoi recuperare le caselle precedenti." : "Seleziona una tappa per segnare la tua corsa.";
-  for (const cell of cells) cell.setAttribute("aria-checked", String(days.has(Number(cell.dataset.day))));
+  for (const cell of cells) {
+    const day = Number(cell.dataset.day);
+    const partial = day === days.size + 1 && me?.partial > 0;
+    cell.disabled = day > data.today;
+    cell.setAttribute("aria-checked", partial ? "mixed" : String(days.has(day)));
+    const note = partial ? runKmFormatter.format(me.partial) + " km coperti" : "";
+    let label = cell.querySelector(".day-partial");
+    if (partial && !label) { label = el("small", "day-partial"); cell.append(label); }
+    if (label && label.textContent !== note) label.textContent = note;
+    if (!partial && label) label.remove();
+    cell.setAttribute("aria-label", day + " dicembre, " + cell.dataset.km + " km" + (note ? ", " + note : ""));
+  }
   paintGroup(data.runners, data.events);
 }
 function markToday() {
@@ -279,7 +301,7 @@ function joinOrRecoverCode() {
 }
 function goToCalendar() {
   $("calendario").scrollIntoView({block:"start"});
-  (cells.find(cell => cell.getAttribute("aria-current") === "date") || cells[0]).focus({preventScroll:true});
+  $("add-run").focus({preventScroll:true});
 }
 $("hero-action").addEventListener("click", () => me ? goToCalendar() : joinOrRecoverCode());
 $("account").addEventListener("click", () => {
@@ -373,7 +395,7 @@ const proofStatus = $("proof-status");
 
 function openProof(cell) {
   proofCell = cell;
-  $("proof-stage").textContent = "TAPPA " + cell.dataset.day + " · " + cell.dataset.km + " KM";
+  $("proof-stage").textContent = "DIARIO DELLE CORSE";
   proofStatus.textContent = "";
   proofPick.textContent = "Scegli screenshot";
   proofDialog.showModal();
@@ -405,19 +427,29 @@ async function prepareImage(file) {
   } finally { canvas.width = canvas.height = 0; URL.revokeObjectURL(url); }
 }
 
-async function saveDay(cell, data) {
-  const done = data instanceof Blob;
-  const result = await request("/api/days/" + cell.dataset.day, "PUT", data);
-  if (done) {
-    proofDialog.close();
-    if (result.changed) celebrate(cell);
-  }
-  if (!await refresh(true)) { toast("Modifica salvata. Il contatore si aggiornerà alla riconnessione."); return; }
-  if (!result.changed) { toast("Calendario già aggiornato."); return; }
-  const multiple = result.days?.length > 1;
-  if (!done) { toast(multiple ? result.days.length + " spunte rimosse." : "Spunta rimossa."); return; }
-  const message = multiple ? "Tappe " + listStages(result.days) + " completate" : "Corsa verificata";
-  toast(message + " · +" + (result.creditedKm ?? cell.dataset.km) + " km" + (me?.total === 100 ? " · Traguardo raggiunto!" : ""));
+async function removeRun(id) {
+  if (writing || !window.confirm("Rimuovere questa corsa dal diario e ricalcolare i tuoi progressi?")) return;
+  busy(true);
+  try {
+    await request("/api/runs/" + id + "/remove", "POST", {});
+    await refresh(true);
+    if ($("runner-dialog").open && selectedRunner === me?.id) await loadRunner(me.id);
+  } catch (error) { $("runner-status").textContent = error.message; }
+  finally { busy(false); }
+}
+
+async function saveRun(image) {
+  const result = await request("/api/runs", "POST", image);
+  proofDialog.close();
+  if (!await refresh(true)) { toast("Corsa salvata. Il contatore si aggiornerà alla riconnessione."); return; }
+  if (!result.changed) { toast("Questa corsa è già nel tuo diario."); return; }
+  if (!result.creditedKm) { toast("Corsa salvata. Il totale dei km accreditati resta invariato."); return; }
+  const last = result.days.at(-1);
+  if (last) celebrate(cells[last - 1]);
+  const message = ["Corsa verificata", "+" + runKmFormatter.format(result.creditedKm) + " km"];
+  if (me?.total === 100) message.push("Traguardo raggiunto!");
+  else if (result.days.length) message.push(result.days.length === 1 ? "Tappa " + last + " completata" : result.days.length + " tappe completate");
+  toast(message.join(" · "));
 }
 
 proofFile.addEventListener("change", async () => {
@@ -431,7 +463,7 @@ proofFile.addEventListener("change", async () => {
   proofStatus.textContent = "Controllo data e distanza…";
   cell.setAttribute("aria-busy", "true");
   try {
-    await saveDay(cell, await prepareImage(file));
+    await saveRun(await prepareImage(file));
   } catch (error) {
     proofStatus.classList.add("form-error");
     proofStatus.textContent = error.message;
@@ -445,17 +477,16 @@ proofFile.addEventListener("change", async () => {
   }
 });
 
-$("days").addEventListener("click", async e => {
+$("add-run").addEventListener("click", () => {
+  if (writing) return;
+  if (me) openProof($("add-run")); else entry("join");
+});
+$("days").addEventListener("click", e => {
   const cell = e.target.closest("button[data-day]");
-  if (!cell || writing) return;
+  if (!cell || writing || cell.disabled) return;
   if (!me) { entry("join"); return; }
-  if (cell.getAttribute("aria-checked") !== "true") { openProof(cell); return; }
-  const group = me.groups?.find(days => days.includes(Number(cell.dataset.day)));
-  if (group && !window.confirm("Rimuovere questa corsa dal diario e togliere le spunte alle tappe " + listStages(group) + "?")) return;
-  busy(true); cell.setAttribute("aria-busy", "true");
-  try { await saveDay(cell, group ? {done: false, days: group} : {done: false}); }
-  catch (error) { toast(error.message); await refresh(true); }
-  finally { busy(false); cell.removeAttribute("aria-busy"); }
+  if (cell.getAttribute("aria-checked") === "true") openRunner(me, true);
+  else openProof(cell);
 });
 // Highlight the mobile shortcut for the section currently in view.
 if (typeof window.matchMedia === "function") {

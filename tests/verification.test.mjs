@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {checkActivity} from "../verification.mjs";
 import worker from "../worker.mjs";
+import {challengeDay, setupLedger} from "../ledger.mjs";
 
 const fields = {sport: "run", distance: "4,04 km", date: "today", start: "12:39", duration: 1276};
 const midnightInRome = Date.parse("2026-12-01T23:05:00Z");
 test("dates use the Italian day at upload; only the challenge period counts", () => {
-  const date = label => checkActivity({...fields, date: label}, 4, midnightInRome).date;
+  const date = label => checkActivity({...fields, date: label}, midnightInRome).date;
   assert.equal(date("today"), "2026-12-02");
   assert.equal(date("Ieri"), "2026-12-01");
   assert.equal(date("12-01"), "2026-12-01");
@@ -15,18 +16,19 @@ test("dates use the Italian day at upload; only the challenge period counts", ()
   for (const label of [null, "Day 1", "2026-11-30", "2026-12-26", "2026-12-03"]) {
     assert.throws(() => date(label));
   }
-  assert.throws(() => checkActivity({...fields, date: "yesterday"}, 4, Date.parse("2026-12-01T19:00:00Z")));
+  assert.throws(() => checkActivity({...fields, date: "yesterday"}, Date.parse("2026-12-01T19:00:00Z")));
 });
 
 test("distance uses activity totals and supports km, miles and metres", () => {
-  const parse = distance => checkActivity({...fields, distance}, 4, midnightInRome);
+  const parse = distance => checkActivity({...fields, distance}, midnightInRome);
   assert.equal(parse("4,04 km").metres, 4040);
   assert.equal(parse("2.50 mi").metres, 4023);
   assert.equal(parse("4000 m").metres, 4000);
-  for (const distance of ["3,99 km", "5:15 /km", "100k for Xmas", null, "4"]) {
+  assert.equal(parse("0,001 km").metres, 1);
+  for (const distance of ["0 km", "0.001 m", "5:15 /km", "100k for Xmas", null, "4"]) {
     assert.throws(() => parse(distance));
   }
-  assert.throws(() => checkActivity({...fields, sport: "walk"}, 4, midnightInRome));
+  assert.throws(() => checkActivity({...fields, sport: "walk"}, midnightInRome));
 });
 
 class LocalD1 {
@@ -49,7 +51,7 @@ class LocalD1 {
   }
 }
 
-function client(env) {
+function client(env, nickname = "runner", code = "A".repeat(24)) {
   const origin = "https://club.test";
   let cookie = "";
   const send = async (path, method, data, image = false) => {
@@ -57,149 +59,152 @@ function client(env) {
     return worker.fetch(new Request(origin + path, {method, headers,
       body: image ? Uint8Array.from([255, 216, 255, data]) : JSON.stringify(data)}), env);
   };
-  const upload = (day, byte = 0) => send("/api/days/" + day, "PUT", byte, true);
+  const upload = (byte = 0) => send("/api/runs", "POST", byte, true);
+  const remove = id => send("/api/runs/" + id + "/remove", "POST", {});
   const getProfile = async () => (await worker.fetch(new Request(origin + "/api/runners/1"), env)).json();
   const join = async () => {
-    const response = await send("/api/join", "POST", {firstName: "Ada", lastName: "Rossi", nickname: "runner", code: "A".repeat(24)});
+    const response = await send("/api/join", "POST", {firstName: "Ada", lastName: "Rossi", nickname, code});
     assert.equal(response.status, 200);
     cookie = response.headers.get("set-cookie").split(";")[0];
   };
   const getState = async () => (await worker.fetch(new Request(origin + "/api/state", {headers: {cookie}}), env)).json();
-  return {send, upload, getProfile, join, getState};
+  return {send, upload, remove, getProfile, join, getState};
 }
 
-test("only verified runs change the score, with atomic deduplication, retry and undo", async t => {
-  t.mock.method(Date, "now", () => midnightInRome);
+function fixture(t, today = "2026-12-25") {
+  let date = today;
+  t.mock.method(Date, "now", () => Date.parse(date + "T12:00:00Z"));
   const db = new LocalD1();
   t.after(() => db.sqlite.close());
-  let readCount = 0;
   let transcript = fields;
-  const env = {DB: db, AI: {run: async () => {
-    readCount++;
-    return {choices: [{message: {content: JSON.stringify(transcript)}}]};
-  }}};
-  const {send, upload, getProfile, join} = client(env);
-  assert.equal((await upload(1)).status, 401);
-  assert.equal(readCount, 0);
-  await join();
-  assert.equal((await send("/api/days/1", "PUT", {done: true})).status, 422);
-  assert.equal((await upload(3)).status, 422); // 6 km required.
-  transcript = {...fields, sport: "ride"};
-  assert.equal((await upload(1)).status, 422);
-  transcript = {...fields, distance: "5,125 km", date: "yesterday"};
-  assert.deepEqual(await (await upload(1)).json(), {ok: true, changed: true, days: [1], creditedKm: 4});
-  assert.deepEqual(await (await upload(1)).json(), {ok: true, changed: false});
-  assert.equal((await upload(4)).status, 409);
-  assert.equal((await upload(4, 1)).status, 409); // Different screenshot of the same run.
-  const firstRun = {day: 1, km: 4, runDate: "2026-12-01", actualMetres: 5125, uploadedAt: midnightInRome};
-  assert.deepEqual((await getProfile()).runs, [firstRun]);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_events").first().n, 1);
-  assert.equal((await send("/api/days/1", "PUT", {done: false})).status, 200);
-  assert.deepEqual((await getProfile()).runs, []);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_run_details").first().n, 0);
-  assert.equal((await upload(4, 1)).status, 200);
-  assert.equal(db.prepare("SELECT mask FROM kr26_runners").first().mask, 8);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_proofs").first().n, 1);
-  const publicState = await worker.fetch(new Request("https://club.test/api/state"), env);
-  const state = await publicState.json();
-  assert.equal(state.runners[0].total, 4);
-  assert.equal(state.events[0].km, 4);
-  assert.doesNotMatch(JSON.stringify(state), /runDate|actualMetres|uploadedAt/);
-  transcript = {...fields, distance: "5,10 km", date: "today"};
-  assert.equal((await upload(2, 2)).status, 200);
-  const profile = await getProfile();
+  let reads = 0;
+  const env = {DB: db, AI: {run: async () => { reads++; return {response: transcript}; }}};
+  const user = client(env);
+  const set = (day, distance) => { transcript = {...fields, date: day, distance}; };
+  const submit = async (day, distance, byte) => {
+    set(day, distance);
+    const response = await user.upload(byte);
+    const result = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(result));
+    return result;
+  };
+  return {...user, db, env, submit, set, reads: () => reads, setToday: d => { date = d; }};
+}
+
+test("several short runs fill the oldest day first, retain partial metres and cap at the activity date", async t => {
+  const f = fixture(t, "2026-12-02");
+  assert.equal((await f.upload()).status, 401);
+  assert.equal(f.reads(), 0);
+  await f.join();
+  assert.equal((await f.send("/api/days/2", "PUT", {done: true})).status, 422);
+  assert.deepEqual(await f.submit("2026-12-02", "1.25 km", 1), {ok: true, changed: true, days: [], creditedKm: 1.25});
+  assert.deepEqual(await f.submit("2026-12-02", "3,75 km", 2), {ok: true, changed: true, days: [1], creditedKm: 3.75});
+  let state = await f.getState();
+  assert.equal(state.me.debt, 1);
+  assert.equal(state.me.partial, 1);
+  assert.equal(state.me.total, 5);
+  assert.equal(state.me.due, 6);
+  assert.equal(state.runners[0].total, 5);
+  assert.deepEqual((await f.submit("2026-12-02", "10 km", 3)).days, [2]);
+  assert.deepEqual(await (await f.upload(3)).json(), {ok: true, changed: false});
+  assert.equal((await f.upload(4)).status, 409);
+  const profile = await f.getProfile();
+  assert.equal(profile.runs.length, 3);
+  assert.equal(profile.runs[0].actualMetres, 10000);
+  assert.equal(profile.runs[0].km, 1);
   assert.equal(profile.total, 6);
-  assert.deepEqual(profile.runs, [
-    {day: 2, km: 2, runDate: "2026-12-02", actualMetres: 5100, uploadedAt: midnightInRome},
-    {...firstRun, day: 4}
-  ]);
-  // An older verified run has an upload event; a manual check never had a screenshot.
-  db.sqlite.exec("DELETE FROM kr26_run_details; UPDATE kr26_runners SET mask = mask | 1 WHERE id = 1");
-  const legacy = await getProfile();
-  assert.deepEqual(legacy.runs.find(run => run.day === 4),
-    {day: 4, km: 4, runDate: null, actualMetres: null, uploadedAt: midnightInRome});
-  assert.deepEqual(legacy.runs.find(run => run.day === 1),
-    {day: 1, km: 4, runDate: null, actualMetres: null, uploadedAt: null});
+  assert.equal(profile.count, 2);
+  assert.equal((await f.submit("2026-12-02", "100 km", 5)).creditedKm, 0);
+  f.setToday("2026-12-03");
+  state = await f.getState();
+  assert.equal(state.me.debt, 6);
+  assert.equal(state.me.total, 6);
+  assert.equal(state.me.partial, 0);
+  assert.deepEqual(state.me.days, [1,2]);
+  assert.equal((await f.submit("2026-12-03", "6 km", 6)).creditedKm, 6);
+  f.set("2026-12-04", "100 km");
+  assert.equal((await f.upload(7)).status, 422);
 });
 
-test("catch-up credits whole missing stages once and records one actual run", async t => {
-  const uploadedAt = Date.parse("2026-12-07T10:00:00Z");
-  t.mock.method(Date, "now", () => uploadedAt);
-  const db = new LocalD1();
-  t.after(() => db.sqlite.close());
-  let transcript = {...fields, distance: "12 km", date: "2026-12-03"};
-  const env = {DB: db, AI: {run: async () => ({response: transcript})}};
-  const {join, send, upload, getState, getProfile} = client(env);
-  await join();
-  assert.deepEqual(await (await upload(3)).json(), {ok: true, changed: true, days: [1, 2, 3], creditedKm: 12});
-  let state = await getState();
-  assert.deepEqual(state.me.groups, [[1, 2, 3]]);
-  assert.equal(state.runners[0].total, 12);
-  assert.equal(state.events.length, 3);
-  assert.deepEqual(state.me.days, [1, 2, 3]);
-  const profile = await getProfile();
-  assert.equal(profile.count, 3);
-  assert.deepEqual(profile.runs, [{day: 3, stages: [1, 2, 3], km: 12, actualMetres: 12000, runDate: "2026-12-03", uploadedAt}]);
-  assert.equal((await upload(4, 1)).status, 409);
-  assert.equal((await send("/api/days/2", "PUT", {done: false})).status, 409);
-  assert.equal((await send("/api/days/2", "PUT", {done: false, days: [1, 2, 3, 4]})).status, 409);
-  assert.deepEqual((await getState()).me.days, [1, 2, 3]);
-  assert.equal((await send("/api/days/2", "PUT", {done: false, days: [1, 2, 3]})).status, 200);
-  const retry = await send("/api/days/2", "PUT", {done: false, days: [1, 2, 3]});
-  assert.deepEqual(await retry.json(), {ok: true, changed: false, days: []});
-  assert.equal((await getProfile()).runs.length, 0);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_recoveries").first().n, 0);
-  assert.equal((await getState()).me.total, 0);
-
-  transcript = {...fields, distance: "10 km", date: "2026-12-02"};
-  assert.deepEqual(await (await upload(2, 2)).json(), {ok: true, changed: true, days: [1, 2], creditedKm: 6});
-  assert.equal((await getProfile()).runs[0].actualMetres, 10000);
-  assert.equal((await getState()).me.total, 6);
-  transcript = {...fields, distance: "6 km", date: "2026-12-03"};
-  assert.deepEqual(await (await upload(3, 3)).json(), {ok: true, changed: true, days: [3], creditedKm: 6});
-  state = await getState();
-  assert.equal(state.me.total, 12);
-  assert.equal((await getProfile()).runs.length, 2);
-  assert.equal((await send("/api/days/1", "PUT", {done: false, days: [1, 2]})).status, 200);
-  assert.deepEqual((await getState()).me.days, [3]);
-
-  // A late upload only backfills up to the activity date. Its remainder does not carry forward.
-  transcript = {...fields, distance: "24 km", date: "2026-12-02"};
-  assert.deepEqual(await (await upload(6, 4)).json(), {ok: true, changed: true, days: [1, 2, 6], creditedKm: 13});
-  assert.deepEqual((await getState()).me.days, [1, 2, 3, 6]);
-  assert.equal((await send("/api/days/6", "PUT", {done: false, days: [1, 2, 6]})).status, 200);
-  // 3.999 km remaining: skip completed day 3 and too-long day 4, pay for day 2 only.
-  transcript = {...fields, distance: "4,999 km", date: "2026-12-05"};
-  assert.deepEqual(await (await upload(5, 5)).json(), {ok: true, changed: true, days: [2, 5], creditedKm: 3});
-  assert.deepEqual((await getState()).me.days, [2, 3, 5]);
+test("a long run clears up to 100 km when due, including a partial stage at 30 km", async t => {
+  const f = fixture(t);
+  await f.join();
+  f.set("2026-12-03", "100 km");
+  // Even an older client tapping December 25 cannot advance past the real run date.
+  const early = await (await f.send("/api/days/25", "PUT", 7, true)).json();
+  assert.equal(early.creditedKm, 12);
+  assert.deepEqual(early.days, [1,2,3]);
+  const id = (await f.getProfile()).runs[0].id;
+  await f.remove(id);
+  assert.equal((await f.submit("2026-12-15", "30 km", 8)).creditedKm, 30);
+  const state = await f.getState();
+  assert.equal(state.me.days.at(-1), 8);
+  assert.equal(state.me.partial, 1);
+  await f.remove((await f.getProfile()).runs[0].id);
+  const all = await f.submit("2026-12-25", "100 km", 9);
+  assert.equal(all.days.length, 25);
+  assert.equal(all.creditedKm, 100);
+  assert.equal((await f.getState()).me.debt, 0);
+  assert.equal((await f.getProfile()).runs.length, 1);
 });
 
-test("overlapping uploads recalculate from the committed calendar without reading either screenshot twice", async t => {
-  t.mock.method(Date, "now", () => Date.parse("2026-12-05T10:00:00Z"));
-  const db = new LocalD1();
-  t.after(() => db.sqlite.close());
-  let release, reading;
-  const gate = new Promise(resolve => { release = resolve; });
-  const firstReading = new Promise(resolve => { reading = resolve; });
-  let calls = 0;
-  const env = {DB: db, AI: {run: async () => {
-    calls++;
-    if (calls === 1) {
-      reading();
-      await gate;
-      return {response: {...fields, distance: "12 km"}};
-    }
-    return {response: {...fields, distance: "2 km"}};
-  }}};
-  const {join, upload, getState, getProfile} = client(env);
-  await join();
-  const first = upload(3);
-  await firstReading;
-  assert.equal((await upload(2, 1)).status, 200);
-  release();
-  assert.deepEqual(await (await first).json(), {ok: true, changed: true, days: [1, 3], creditedKm: 10});
-  assert.equal(calls, 2);
-  assert.equal((await getState()).me.total, 12);
-  assert.deepEqual((await getState()).me.groups, [[1, 3]]);
-  assert.equal((await getProfile()).runs.length, 2);
+test("out of order uploads, retries, concurrent runs and owner-only corrections produce the same balance", async t => {
+  const f = fixture(t, "2026-12-04");
+  await f.join();
+  await f.submit("2026-12-03", "10 km", 1);
+  const late = await f.submit("2026-12-01", "30 km", 2);
+  assert.equal(late.creditedKm, 2); // 4 on day 1 and 8 on day 3.
+  const profile = await f.getProfile();
+  assert.deepEqual(profile.runs.map(r => [r.runDate,r.km]), [["2026-12-03",8],["2026-12-01",4]]);
+  const older = profile.runs[1].id;
+  const other = client(f.env, "Secondo", "B".repeat(24));
+  await other.join();
+  assert.equal((await other.upload(2)).status, 409);
+  assert.equal((await (await other.remove(older)).json()).changed, false);
+  assert.equal((await f.getState()).me.total, 12);
+  await f.remove(older);
+  assert.equal((await f.getState()).me.total, 10);
+  assert.equal((await f.getProfile()).runs[0].km, 10);
+  assert.equal((await (await f.remove(older)).json()).changed, false);
+  f.set("2026-12-04", "1.501 km");
+  const together = await Promise.all([f.upload(3), f.upload(3)]);
+  const results = await Promise.all(together.map(r => r.json()));
+  assert.deepEqual(results.map(r => r.changed).sort(), [false,true]);
+  assert.equal((await f.getState()).me.total, 11.501);
+  assert.doesNotMatch(JSON.stringify((await f.getState()).events), /actualMetres|image_key/);
+  assert.equal((await f.submit("2026-12-03", "2 km", 4)).creditedKm, 2);
+  assert.equal((await f.getState()).me.total, 13.501);
+});
+
+test("existing verified, grouped and undated results migrate once and use the same date ceilings", async t => {
+  const f = fixture(t);
+  await f.join();
+  // Recreate the state immediately before the cumulative ledger was introduced.
+  f.db.sqlite.exec(`DELETE FROM kr26_migrations;
+    INSERT INTO kr26_proofs VALUES (1,3,'screenshot','activity'),(1,4,'undated','unknown');
+    INSERT INTO kr26_run_details VALUES ('screenshot','2026-12-02',10000);
+    INSERT INTO kr26_recoveries VALUES ('screenshot',7);
+    UPDATE kr26_runners SET mask = 1 | 2 | 4 | 8 | 16 WHERE id = 1;`);
+  const ts = Date.parse("2026-12-04T10:00:00Z");
+  f.db.sqlite.prepare("INSERT INTO kr26_events (runner_id,day,done,happened) VALUES (1,3,1,?),(1,4,1,?)").run(ts,ts);
+  await Promise.all([setupLedger(f.db),setupLedger(f.db)]);
+  const p = await f.getProfile();
+  assert.equal(p.runs.length, 3);
+  const verified = p.runs.find(r => r.actualMetres !== null);
+  assert.deepEqual([verified.actualMetres,verified.km,verified.uploadedAt], [10000,6,ts]);
+  assert.equal(p.runs.filter(r => r.legacyStage).length, 2);
+  assert.equal(p.total, 11);
+  await f.remove(verified.id);
+  await setupLedger(f.db);
+  assert.equal((await f.getProfile()).runs.length, 2);
+  assert.equal((await f.getState()).me.total, 5);
+});
+
+test("the calendar opens and closes on Italian midnight", () => {
+  const day = iso => challengeDay(Date.parse(iso));
+  assert.equal(day("2026-11-30T22:59:59Z"),0);
+  assert.equal(day("2026-11-30T23:00:00Z"),1);
+  assert.equal(day("2026-12-01T22:59:59Z"),1);
+  assert.equal(day("2026-12-01T23:00:00Z"),2);
+  assert.equal(day("2027-01-01T12:00:00Z"),25);
 });

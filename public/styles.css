@@ -460,3 +460,13 @@ input::placeholder { color: #a6a6a6 }
 #proof-stage { padding-right: 28px }
 #proof-status:not(:empty) { margin-top: 12px }
 #proof-pick:disabled { opacity: .7; cursor: progress }
+
+.progress-block .score-note { margin-top: 5px; font-size: .88rem }
+#add-run { margin: 0 0 16px }
+.day:disabled { opacity: .48; cursor: default }
+.day[aria-checked="mixed"] { border-color: var(--red) }
+.day[aria-checked="mixed"] .check { background: linear-gradient(90deg, var(--red) 50%, transparent 50%) }
+.day-partial { grid-column: 1/-1; font-size: .73rem; color: var(--ink); line-height: 1.15 }
+.run-detail .remove-run { justify-self: start; margin: 0; font-size: .85rem }
+#km.fractional { font-size: clamp(2.2rem,4.4vw,3.8rem) }
+@media (max-width: 700px) { #km.fractional { font-size: 2rem } }

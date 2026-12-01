@@ -31,7 +31,7 @@ function activityDate(label, today) {
   return /^\d{4}-\d{2}-\d{2}$/.test(label) ? label : null;
 }
 
-export function checkActivity(fields, requiredKm, receivedAt) {
+export function checkActivity(fields, receivedAt) {
   if (!fields || fields.sport !== "run")
     throw new VerificationError("Scegli il riepilogo di una singola corsa con il tipo di attività visibile.");
   const match = typeof fields.distance === "string" &&
@@ -46,8 +46,7 @@ export function checkActivity(fields, requiredKm, receivedAt) {
   if (date < "2026-12-01" || date > "2026-12-25")
     throw new VerificationError("Per questa challenge serve una corsa dal 1° al 25 dicembre 2026.");
   if (date > today) throw new VerificationError("La data della corsa è nel futuro. Controlla il riepilogo.");
-  if (metres < requiredKm * 1000)
-    throw new VerificationError("Nel riepilogo risultano " + match[1] + " " + match[2] + ". Per questa tappa servono " + requiredKm + " km.");
+  if (Math.round(metres) <= 0) throw new VerificationError("La distanza della corsa deve essere positiva.");
   const start = typeof fields.start === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(fields.start) ? fields.start : null;
   const duration = Number.isSafeInteger(fields.duration) && fields.duration > 0 ? fields.duration : null;
   return {date, metres: Math.round(metres), start, duration};
@@ -85,7 +84,7 @@ async function digest(bytes) {
   return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function readProof(request, ai, requiredKm, receivedAt) {
+export async function readProof(request, ai, receivedAt) {
   if (!ai) throw new VerificationError("La verifica non è disponibile. Riprova tra poco.", 503);
   const bytes = await imageBytes(request);
   let binary = "";
@@ -105,7 +104,7 @@ export async function readProof(request, ai, requiredKm, receivedAt) {
   let fields;
   try { fields = typeof output === "string" ? JSON.parse(output) : output; }
   catch { throw new VerificationError("Non riesco a leggere il riepilogo. Includi una sola corsa con data e distanza visibili."); }
-  const {date, metres, start, duration} = checkActivity(fields, requiredKm, receivedAt);
+  const {date, metres, start, duration} = checkActivity(fields, receivedAt);
   // A second key recognizes another screenshot of the same run (e.g. light/dark).
   const activityKey = start || duration ? await digest(new TextEncoder().encode(
     [date, metres, start ? "start" : "duration", start || duration].join("|"))) : null;

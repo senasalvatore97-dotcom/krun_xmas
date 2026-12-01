@@ -95,7 +95,7 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Impossibile creare la card su questo dispositivo.");
 
-    const total = Math.min(100, Math.max(0, Math.round(Number(km) || 0)));
+    const total = Math.min(100, Math.max(0, Number(km) || 0));
     const count = Math.min(25, Math.max(0, Math.round(Number(stages) || 0)));
     const name = String(nickname).trim().replace(/^@/u, "");
 
@@ -115,10 +115,10 @@
     hairline(ctx, 330);
 
     write(ctx, "@" + name, EDGE, 419, 58, 700, PAPER, WIDTH - 2 * EDGE);
-    write(ctx, "CHILOMETRI CORSI", EDGE + 2, 546, 28, 700, SILVER);
+    write(ctx, "CHILOMETRI ACCREDITATI", EDGE + 2, 546, 28, 700, SILVER);
 
-    const digits = String(total);
-    write(ctx, digits, EDGE - 9, 815, 340, 900, PAPER);
+    const digits = total.toLocaleString("it-IT", {maximumFractionDigits: 3});
+    write(ctx, digits, EDGE - 9, 815, 340, 900, PAPER, WIDTH - 2 * EDGE - 180);
     const unitX = EDGE + ctx.measureText(digits).width + 13;
     write(ctx, "KM", unitX, 813, 106, 850, RED);
     drawBend(ctx);

@@ -1,6 +1,6 @@
 import {readProof, VerificationError} from "./verification.mjs";
+import {setupLedger, balanceOf, completedDays, dailyRows, publicState, runnerProfile} from "./ledger.mjs";
 
-const distances = [4, 2, 6, 4, 1, 7, 1, 4, 2, 7, 4, 2, 8, 2, 4, 1, 7, 4, 4, 9, 1, 4, 4, 3, 5];
 const cookieName = "__Host-krun26";
 const encoder = new TextEncoder();
 const codePattern = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{24}$/;
@@ -34,6 +34,7 @@ async function setup(db) {
         runner_id INTEGER PRIMARY KEY REFERENCES kr26_runners(id) ON DELETE CASCADE,
         window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)`)
     ]);
+    await setupLedger(db);
     initialized.add(db);
   }
 }
@@ -61,44 +62,6 @@ function readCookie(request) {
   const part = (request.headers.get("Cookie") || "").split(/;\s*/).find(x => x.startsWith(cookieName + "="));
   return part?.slice(cookieName.length + 1) || "";
 }
-function completed(mask) {
-  return distances.flatMap((km, index) => mask & (1 << index) ? [index + 1] : []);
-}
-function stageBit(day) { return 1 << (day - 1); }
-function kilometres(days) { return days.reduce((sum, day) => sum + distances[day - 1], 0); }
-
-function coveredStages(day, proof, mask) {
-  const days = [day];
-  let remaining = proof.metres - distances[day - 1] * 1000;
-  const lastEligible = Math.min(day - 1, Number(proof.date.slice(-2)));
-  for (let previous = lastEligible; previous >= 1; previous--) {
-    const metres = distances[previous - 1] * 1000;
-    if (!(mask & stageBit(previous)) && metres <= remaining) {
-      days.push(previous);
-      remaining -= metres;
-    }
-  }
-  return days.reverse();
-}
-
-async function publicState(db, hash) {
-  const [runnerList, recent, recoveries] = await db.batch([
-    db.prepare("SELECT id, name, mask, credential = ? AS mine FROM kr26_runners").bind(hash),
-    db.prepare(`SELECT e.id, r.name, e.day, e.done, e.happened
-      FROM kr26_events e JOIN kr26_runners r ON r.id = e.runner_id ORDER BY e.id DESC LIMIT 20`),
-    db.prepare(`SELECT c.mask FROM kr26_runners r JOIN kr26_proofs p ON p.runner_id = r.id
-      JOIN kr26_recoveries c ON c.image_key = p.image_key WHERE r.credential = ?`).bind(hash)
-  ]);
-  let me = null;
-  const runners = runnerList.results.map(row => {
-    const days = completed(row.mask);
-    const total = kilometres(days);
-    if (row.mine) me = {id: row.id, name: row.name, days, total, groups: recoveries.results.map(c => completed(c.mask))};
-    return {id: row.id, name: row.name, count: days.length, total};
-  });
-  runners.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "it") || a.id - b.id);
-  return {me, runners, events: recent.results.map(e => ({...e, km: distances[e.day - 1], done: Boolean(e.done)}))};
-}
 function allowedKeys(body, keys) {
   return body !== null && typeof body === "object" && !Array.isArray(body) &&
     Object.keys(body).length === keys.length && keys.every(key => Object.hasOwn(body, key));
@@ -111,14 +74,11 @@ function validPersonalName(value) {
   return [...value].length <= 80 && /^[\p{L}][\p{L}\p{M} .’'ʼ·‐‑-]*$/u.test(value);
 }
 
-async function verifyDay(request, env, hash, day, receivedAt) {
+async function verifyRun(request, env, hash, receivedAt) {
   const db = env.DB;
   await setup(db);
-  const runner = hash && await db.prepare("SELECT id, mask FROM kr26_runners WHERE credential = ?").bind(hash).first();
+  const runner = hash && await db.prepare("SELECT id FROM kr26_runners WHERE credential = ?").bind(hash).first();
   if (!runner) return failure("Accedi per verificare la corsa.", 401);
-  const bit = stageBit(day);
-  if (runner.mask & bit) return reply({ok: true, changed: false});
-
   const windowStart = Math.floor(receivedAt / 300000);
   const attempt = await db.prepare(`INSERT INTO kr26_proof_attempts (runner_id, window_start, attempts)
     VALUES (?, ?, 1) ON CONFLICT(runner_id) DO UPDATE SET window_start = excluded.window_start,
@@ -126,42 +86,23 @@ async function verifyDay(request, env, hash, day, receivedAt) {
     WHERE window_start <> excluded.window_start OR attempts < 12 RETURNING attempts`)
     .bind(runner.id, windowStart).first();
   if (!attempt) return failure("Hai fatto diversi tentativi. Riprova tra qualche minuto.", 429);
-  const proof = await readProof(request, env.AI, distances[day - 1], receivedAt);
-  // Recalculate from the latest calendar if another upload completes during verification.
-  let mask = runner.mask;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (mask & bit) return reply({ok: true, changed: false});
-    const days = coveredStages(day, proof, mask);
-    const creditMask = days.reduce((bits, d) => bits | stageBit(d), 0);
-    const owned = `SELECT p.image_key FROM kr26_proofs p JOIN kr26_runners r ON r.id = p.runner_id
-      WHERE p.runner_id = ? AND p.day = ? AND p.image_key = ? AND r.mask = ?`;
-    const ownerArgs = [runner.id, day, proof.imageKey, mask];
-    const statements = [
-      db.prepare(`INSERT INTO kr26_proofs (runner_id, day, image_key, activity_key)
-        SELECT id, ?, ?, ? FROM kr26_runners WHERE id = ? AND mask = ?
-        ON CONFLICT DO NOTHING RETURNING day`).bind(day, proof.imageKey, proof.activityKey, runner.id, mask),
-      db.prepare(`INSERT INTO kr26_run_details (image_key, run_date, metres)
-        SELECT image_key, ?, ? FROM (${owned})`).bind(proof.date, proof.metres, ...ownerArgs)
-    ];
-    if (days.length > 1) {
-      statements.push(db.prepare(`INSERT INTO kr26_recoveries (image_key, mask)
-        SELECT image_key, ? FROM (${owned})`).bind(creditMask, ...ownerArgs));
-    }
-    statements.push(
-      db.prepare(`INSERT INTO kr26_events (runner_id, day, done, happened)
-        SELECT ?, value, 1, ? FROM json_each(?) WHERE EXISTS (${owned})`)
-        .bind(runner.id, receivedAt, JSON.stringify(days), ...ownerArgs),
-      db.prepare(`UPDATE kr26_runners SET mask = mask | ? WHERE id = ? AND EXISTS (${owned})`)
-        .bind(creditMask, runner.id, ...ownerArgs),
-      db.prepare("SELECT mask FROM kr26_runners WHERE id = ?").bind(runner.id)
-    );
-    const batch = await db.batch(statements);
-    if (batch[0].results.length) return reply({ok: true, changed: true, days, creditedKm: kilometres(days)});
-    const latest = batch.at(-1).results[0].mask;
-    if (latest === mask) return failure("Questa corsa è già stata usata per un’altra tappa.", 409);
-    mask = latest;
+  const proof = await readProof(request, env.AI, receivedAt);
+  const day = Number(proof.date.slice(-2));
+  const [previous, inserted, next, existing] = await db.batch([
+    dailyRows(db, runner.id),
+    db.prepare(`INSERT INTO kr26_runs (runner_id, day, metres, uploaded_at, image_key, activity_key)
+      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`)
+      .bind(runner.id, day, proof.metres, receivedAt, proof.imageKey, proof.activityKey),
+    dailyRows(db, runner.id),
+    db.prepare("SELECT id FROM kr26_runs WHERE runner_id = ? AND image_key = ?").bind(runner.id, proof.imageKey)
+  ]);
+  if (!inserted.results.length) {
+    if (existing.results.length) return reply({ok: true, changed: false});
+    return failure("Questa corsa è già stata registrata.", 409);
   }
-  return failure("Il calendario è cambiato durante la verifica. Riapri la tappa e riprova.", 409);
+  const before = balanceOf(previous.results), after = balanceOf(next.results);
+  return reply({ok: true, changed: true, creditedKm: (after-before)/1000,
+    days: completedDays(after).slice(completedDays(before).length)});
 }
 
 async function handle(request, env) {
@@ -176,42 +117,19 @@ async function handle(request, env) {
   const hash = await credential(code);
   if (method === "GET" && route === "/api/state") {
     await setup(db);
-    return reply(await publicState(db, hash));
+    return reply(await publicState(db, hash, receivedAt));
   }
   const runnerRoute = route.match(/^\/api\/runners\/([1-9]\d{0,14})$/);
   if (method === "GET" && runnerRoute) {
     await setup(db);
-    const runnerId = Number(runnerRoute[1]);
-    const [profile, proofs] = await db.batch([
-      db.prepare(`SELECT r.name AS nickname, r.mask, i.first_name AS firstName, i.last_name AS lastName
-        FROM kr26_runners r LEFT JOIN kr26_identities i ON i.runner_id = r.id WHERE r.id = ?`).bind(runnerId),
-      db.prepare(`SELECT p.day, c.mask AS creditMask, d.run_date AS runDate, d.metres AS actualMetres,
-        (SELECT e.happened FROM kr26_events e WHERE e.runner_id = p.runner_id AND e.day = p.day
-         AND e.done = 1 ORDER BY e.id DESC LIMIT 1) AS uploadedAt
-        FROM kr26_proofs p LEFT JOIN kr26_run_details d ON d.image_key = p.image_key
-        LEFT JOIN kr26_recoveries c ON c.image_key = p.image_key WHERE p.runner_id = ?`).bind(runnerId)
-    ]);
-    const runner = profile.results[0];
-    if (!runner) return failure("Runner non trovato.", 404);
-    const byDay = new Map(proofs.results.map(row => [row.day, row]));
-    const recovered = proofs.results.reduce((bits, p) => bits | (p.creditMask & ~stageBit(p.day)), 0);
-    const days = completed(runner.mask);
-    const runs = days.filter(day => !(recovered & stageBit(day))).map(day => {
-      const proof = byDay.get(day);
-      const stages = proof?.creditMask ? completed(proof.creditMask) : [day];
-      return {day, km: kilometres(stages), ...(stages.length > 1 ? {stages} : {}), runDate: proof?.runDate ?? null,
-        actualMetres: proof?.actualMetres ?? null, uploadedAt: proof?.uploadedAt ?? null};
-    });
-    runs.sort((a, b) => (b.runDate || "").localeCompare(a.runDate || "") ||
-      (b.uploadedAt ?? 0) - (a.uploadedAt ?? 0) || b.day - a.day);
-    return reply({nickname: runner.nickname, firstName: runner.firstName, lastName: runner.lastName,
-      total: kilometres(days), count: days.length, runs});
+    const profile = await runnerProfile(db, Number(runnerRoute[1]));
+    return profile ? reply(profile) : failure("Runner non trovato.", 404);
   }
   if (!["POST", "PUT"].includes(method)) return failure("Operazione non disponibile.", 405);
   if (request.headers.get("Origin") !== url.origin) return failure("Riapri la pagina del club per continuare.", 403);
   const dayRoute = route.match(/^\/api\/days\/([1-9]|1\d|2[0-5])$/);
-  if (dayRoute && method === "PUT" && request.headers.get("Content-Type") === "image/jpeg") {
-    return verifyDay(request, env, hash, Number(dayRoute[1]), receivedAt);
+  if (((route === "/api/runs" && method === "POST") || (dayRoute && method === "PUT")) && request.headers.get("Content-Type") === "image/jpeg") {
+    return verifyRun(request, env, hash, receivedAt);
   }
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) return failure("Formato non valido.", 415);
   if (Number(request.headers.get("Content-Length")) > 2048) return failure("Richiesta troppo grande.", 413);
@@ -269,34 +187,18 @@ async function handle(request, env) {
   const owner = hash && await db.prepare("SELECT id FROM kr26_runners WHERE credential = ?").bind(hash).first();
   if (!owner) return failure("Accedi per aggiornare il tuo calendario.", 401);
   if (method === "POST" && route === "/api/code" && allowedKeys(body, [])) return reply({code});
-  if (!dayRoute || method !== "PUT") return failure("Percorso non disponibile.", 404);
-  if ((!allowedKeys(body, ["done"]) && !allowedKeys(body, ["done", "days"])) || typeof body.done !== "boolean") return failure("Spunta non valida.", 400);
-  if (body.done) return failure("Per completare una tappa serve il riepilogo della corsa. Ricarica la pagina.", 422);
-  const day = Number(dayRoute[1]);
-  const bit = stageBit(day);
-  const days = body.days ?? [day];
-  if (!Array.isArray(days) || !days.includes(day) || days.length > distances.length ||
-      days.some(d => !Number.isInteger(d) || d < 1 || d > distances.length) || new Set(days).size !== days.length)
-    return failure("Spunta non valida.", 400);
-  const expected = days.reduce((mask, d) => mask | stageBit(d), 0);
-  // A stale client must never remove other stages without confirming the linked run.
-  const currentGroup = `COALESCE((SELECT c.mask FROM kr26_proofs p
-    JOIN kr26_recoveries c ON c.image_key = p.image_key WHERE p.runner_id = ? AND (c.mask & ?) <> 0), ?)`;
-  const groupArgs = [owner.id, bit, bit];
-  const [group, transition] = await db.batch([
-    db.prepare(`SELECT ${currentGroup} AS mask, mask & ? AS checked FROM kr26_runners WHERE id = ?`)
-      .bind(...groupArgs, bit, owner.id),
-    db.prepare(`INSERT INTO kr26_events (runner_id, day, done, happened)
-      SELECT r.id, j.value, 0, ? FROM kr26_runners r, json_each(?) j
-      WHERE r.id = ? AND (r.mask & (1 << (j.value - 1))) <> 0 AND ${currentGroup} = ? RETURNING day`)
-      .bind(receivedAt, JSON.stringify(days), owner.id, ...groupArgs, expected),
-    db.prepare(`UPDATE kr26_runners SET mask = mask & ? WHERE id = ? AND ${currentGroup} = ?`)
-      .bind(~expected, owner.id, ...groupArgs, expected),
-    db.prepare(`DELETE FROM kr26_proofs WHERE runner_id = ? AND ((1 << (day - 1)) & ?) <> 0
-      AND ${currentGroup} = ?`).bind(owner.id, expected, ...groupArgs, expected)
-  ]);
-  if (group.results[0].checked && group.results[0].mask !== expected) return failure("Le tappe collegate sono cambiate. Riapri la casella per confermare.", 409);
-  return reply({ok: true, changed: transition.results.length > 0, days: transition.results.map(row => row.day)});
+  const removeRoute = route.match(/^\/api\/runs\/([1-9]\d{0,14})\/remove$/);
+  if (removeRoute && method === "POST" && allowedKeys(body, [])) {
+    const id = Number(removeRoute[1]);
+    const [, removed] = await db.batch([
+      db.prepare(`INSERT INTO kr26_events (runner_id,day,done,happened)
+        SELECT runner_id, day, 0, ? FROM kr26_runs WHERE id = ? AND runner_id = ?`).bind(receivedAt, id, owner.id),
+      db.prepare("DELETE FROM kr26_runs WHERE id = ? AND runner_id = ? RETURNING id").bind(id, owner.id)
+    ]);
+    return reply({ok: true, changed: Boolean(removed.results.length)});
+  }
+  if (dayRoute) return failure("Ricarica la pagina. Puoi registrare una corsa dal calendario o rimuoverla dal tuo diario.", 422);
+  return failure("Percorso non disponibile.", 404);
 }
 
 export default {
