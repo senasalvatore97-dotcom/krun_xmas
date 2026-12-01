@@ -94,6 +94,9 @@ function paintGroup(runners, events) {
   if (!events.length) feed.append(el("li", "empty", "Qui vedrai le corse man mano che il gruppo le segna."));
   $("feed").replaceChildren(feed);
 }
+const stageList = new Intl.ListFormat("it", {style: "long", type: "conjunction"});
+function listStages(days) { return stageList.format(days.map(String)); }
+
 async function loadRunner(id) {
   const requestId = ++detailSequence;
   try {
@@ -104,11 +107,13 @@ async function loadRunner(id) {
     $("runner-fullname").textContent = fullName;
     $("runner-fullname").hidden = !fullName;
     $("runner-km").textContent = details.total;
-    $("runner-count").textContent = details.runs.length;
+    $("runner-count").textContent = details.count ?? details.runs.length;
     const list = document.createDocumentFragment();
     for (const run of details.runs) {
       const row = el("li", "run-detail");
-      const stage = "Tappa " + run.day + " · Obiettivo " + run.km + " km";
+      const stage = run.stages
+        ? "Tappe " + listStages(run.stages) + " · " + run.km + " km in classifica"
+        : "Tappa " + run.day + " · Obiettivo " + run.km + " km";
       if (run.runDate && Number.isInteger(run.actualMetres)) {
         const heading = el("div", "run-heading");
         const date = el("time", "", runDateFormatter.format(new Date(run.runDate + "T00:00:00Z")));
@@ -182,7 +187,7 @@ function paint(data) {
   $("account").textContent = me ? "Il mio profilo" : "Accedi";
   $("score-action").textContent = me ? "Il mio codice personale" : "Entra nella challenge";
   $("hero-action").textContent = me ? "Segna la tua corsa" : "Partecipa alla challenge";
-  $("calendar-hint").textContent = me ? "Tocca una tappa per verificare la corsa. Tocca una spunta per rimuoverla." : "Seleziona una tappa per segnare la tua corsa.";
+  $("calendar-hint").textContent = me ? "Tocca una tappa per caricare la corsa. Con i km in più puoi recuperare le caselle precedenti." : "Seleziona una tappa per segnare la tua corsa.";
   for (const cell of cells) cell.setAttribute("aria-checked", String(days.has(Number(cell.dataset.day))));
   paintGroup(data.runners, data.events);
 }
@@ -407,9 +412,12 @@ async function saveDay(cell, data) {
     proofDialog.close();
     if (result.changed) celebrate(cell);
   }
-  if (await refresh(true)) {
-    toast(done ? (me?.total === 100 ? "100 km. Hai raggiunto il traguardo!" : "Corsa verificata · +" + cell.dataset.km + " km") : "Spunta rimossa.");
-  } else { toast("Modifica salvata. Il contatore si aggiornerà alla riconnessione."); }
+  if (!await refresh(true)) { toast("Modifica salvata. Il contatore si aggiornerà alla riconnessione."); return; }
+  if (!result.changed) { toast("Calendario già aggiornato."); return; }
+  const multiple = result.days?.length > 1;
+  if (!done) { toast(multiple ? result.days.length + " spunte rimosse." : "Spunta rimossa."); return; }
+  const message = multiple ? "Tappe " + listStages(result.days) + " completate" : "Corsa verificata";
+  toast(message + " · +" + (result.creditedKm ?? cell.dataset.km) + " km" + (me?.total === 100 ? " · Traguardo raggiunto!" : ""));
 }
 
 proofFile.addEventListener("change", async () => {
@@ -442,8 +450,10 @@ $("days").addEventListener("click", async e => {
   if (!cell || writing) return;
   if (!me) { entry("join"); return; }
   if (cell.getAttribute("aria-checked") !== "true") { openProof(cell); return; }
+  const group = me.groups?.find(days => days.includes(Number(cell.dataset.day)));
+  if (group && !window.confirm("Rimuovere questa corsa dal diario e togliere le spunte alle tappe " + listStages(group) + "?")) return;
   busy(true); cell.setAttribute("aria-busy", "true");
-  try { await saveDay(cell, {done: false}); }
+  try { await saveDay(cell, group ? {done: false, days: group} : {done: false}); }
   catch (error) { toast(error.message); await refresh(true); }
   finally { busy(false); cell.removeAttribute("aria-busy"); }
 });
