@@ -124,6 +124,13 @@ async function loadRunner(id) {
       } else {
         row.append(el("strong", "", "Registrazione precedente · Tappa " + run.legacyStage), el("span", "run-meta", stage), el("span", "run-meta", "Data e distanza effettive non disponibili."));
       }
+      const seconds = run.paceSecondsPerKm;
+      if (Number.isInteger(seconds) && seconds > 0) {
+        const pace = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        row.append(el("span", "run-meta", "Passo medio · " + pace + " min/km"));
+      } else {
+        row.append(el("span", "run-meta", "Passo medio non disponibile"));
+      }
       if (run.uploadedAt != null) {
         const uploaded = el("time", "run-meta", (run.legacyStage ? "Registrata il " : "Caricata il ") + uploadFormatter.format(run.uploadedAt));
         uploaded.dateTime = new Date(run.uploadedAt).toISOString();
@@ -442,7 +449,7 @@ async function saveRun(image) {
   const result = await request("/api/runs", "POST", image);
   proofDialog.close();
   if (!await refresh(true)) { toast("Corsa salvata. Il contatore si aggiornerà alla riconnessione."); return; }
-  if (!result.changed) { toast("Questa corsa è già nel tuo diario."); return; }
+  if (!result.changed) { toast(result.paceAdded ? "Passo medio aggiunto alla corsa nel diario." : "Questa corsa è già nel tuo diario."); return; }
   if (!result.creditedKm) { toast("Corsa salvata. Il totale dei km accreditati resta invariato."); return; }
   const last = result.days.at(-1);
   if (last) celebrate(cells[last - 1]);

@@ -88,15 +88,19 @@ async function verifyRun(request, env, hash, receivedAt) {
   if (!attempt) return failure("Hai fatto diversi tentativi. Riprova tra qualche minuto.", 429);
   const proof = await readProof(request, env.AI, receivedAt);
   const day = Number(proof.date.slice(-2));
-  const [previous, inserted, next, existing] = await db.batch([
+  const [previous, inserted, savedPace, next, existing] = await db.batch([
     dailyRows(db, runner.id),
     db.prepare(`INSERT INTO kr26_runs (runner_id, day, metres, uploaded_at, image_key, activity_key)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`)
       .bind(runner.id, day, proof.metres, receivedAt, proof.imageKey, proof.activityKey),
+    db.prepare(`INSERT INTO kr26_run_paces (run_id, seconds_per_km)
+      SELECT id, ? FROM kr26_runs WHERE runner_id = ? AND image_key = ? AND ? IS NOT NULL
+      ON CONFLICT(run_id) DO NOTHING RETURNING run_id`).bind(proof.paceSeconds, runner.id, proof.imageKey, proof.paceSeconds),
     dailyRows(db, runner.id),
     db.prepare("SELECT id FROM kr26_runs WHERE runner_id = ? AND image_key = ?").bind(runner.id, proof.imageKey)
   ]);
   if (!inserted.results.length) {
+    if (savedPace.results.length) return reply({ok: true, changed: false, paceAdded: true});
     if (existing.results.length) return reply({ok: true, changed: false});
     return failure("Questa corsa è già stata registrata.", 409);
   }

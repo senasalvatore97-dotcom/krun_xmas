@@ -30,6 +30,9 @@ export async function setupLedger(db) {
       day INTEGER NOT NULL CHECK(day BETWEEN 1 AND 25), metres INTEGER NOT NULL CHECK(metres > 0),
       uploaded_at INTEGER, image_key TEXT UNIQUE, activity_key TEXT, legacy_stage INTEGER,
       UNIQUE(runner_id, activity_key))`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS kr26_run_paces (
+      run_id INTEGER PRIMARY KEY REFERENCES kr26_runs(id) ON DELETE CASCADE,
+      seconds_per_km INTEGER NOT NULL CHECK(seconds_per_km > 0))`),
     db.prepare(`CREATE INDEX IF NOT EXISTS kr26_runs_in_order ON kr26_runs(runner_id, day, COALESCE(uploaded_at, 0), id)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS kr26_runs_recent ON kr26_runs(uploaded_at DESC, id DESC)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS kr26_recent_removals ON kr26_events(happened DESC, id DESC) WHERE done = 0`),
@@ -84,8 +87,9 @@ export async function runnerProfile(db, id) {
   const [runner, entries] = await db.batch([
     db.prepare(`SELECT r.name AS nickname, i.first_name AS firstName, i.last_name AS lastName
       FROM kr26_runners r LEFT JOIN kr26_identities i ON i.runner_id = r.id WHERE r.id = ?`).bind(id),
-    db.prepare(`SELECT id, day, metres, uploaded_at AS uploadedAt, legacy_stage AS legacyStage FROM kr26_runs
-      WHERE runner_id = ? ORDER BY day, COALESCE(uploaded_at,0), id`).bind(id)
+    db.prepare(`SELECT r.id, r.day, r.metres, r.uploaded_at AS uploadedAt, r.legacy_stage AS legacyStage,
+        p.seconds_per_km AS paceSecondsPerKm FROM kr26_runs r LEFT JOIN kr26_run_paces p ON p.run_id = r.id
+      WHERE r.runner_id = ? ORDER BY r.day, COALESCE(r.uploaded_at,0), r.id`).bind(id)
   ]);
   if (!runner.results.length) return null;
   let balance = 0;
@@ -95,7 +99,7 @@ export async function runnerProfile(db, id) {
     const stages = completedDays(balance).slice(completedDays(before).length);
     return {id: row.id, km: (balance-before)/1000, stages, legacyStage: row.legacyStage,
       runDate: row.legacyStage ? null : "2026-12-" + String(row.day).padStart(2,"0"),
-      actualMetres: row.legacyStage ? null : row.metres, uploadedAt: row.uploadedAt};
+      actualMetres: row.legacyStage ? null : row.metres, paceSecondsPerKm: row.paceSecondsPerKm, uploadedAt: row.uploadedAt};
   }).reverse();
   return {...runner.results[0], total: balance / 1000, count: completedDays(balance).length, runs};
 }

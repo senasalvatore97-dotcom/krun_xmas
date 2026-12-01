@@ -31,6 +31,16 @@ test("distance uses activity totals and supports km, miles and metres", () => {
   assert.throws(() => checkActivity({...fields, sport: "walk"}, midnightInRome));
 });
 
+test("optional summary pace keeps seconds and normalizes miles to min/km", () => {
+  const parse = pace => checkActivity({...fields, pace}, midnightInRome).paceSeconds;
+  assert.equal(parse("5:15 /km"), 315);
+  assert.equal(parse("5′05″ min/km"), 305);
+  assert.equal(parse("8:27 /mi"), 315);
+  for (const pace of [null, undefined, "5:15", "5:72 /km", "0:00 /km", "12 km/h", "21 m 16 s"]) {
+    assert.equal(parse(pace), null);
+  }
+});
+
 class LocalD1 {
   sqlite = new DatabaseSync(":memory:");
   prepare(sql) {
@@ -80,7 +90,7 @@ function fixture(t, today = "2026-12-25") {
   let reads = 0;
   const env = {DB: db, AI: {run: async () => { reads++; return {response: transcript}; }}};
   const user = client(env);
-  const set = (day, distance) => { transcript = {...fields, date: day, distance}; };
+  const set = (day, distance, pace = null) => { transcript = {...fields, date: day, distance, pace}; };
   const submit = async (day, distance, byte) => {
     set(day, distance);
     const response = await user.upload(byte);
@@ -124,6 +134,30 @@ test("several short runs fill the oldest day first, retain partial metres and ca
   assert.equal((await f.submit("2026-12-03", "6 km", 6)).creditedKm, 6);
   f.set("2026-12-04", "100 km");
   assert.equal((await f.upload(7)).status, 422);
+});
+
+test("pace belongs to one diary entry and re-reading the same screenshot can fill a missing pace only once", async t => {
+  const f = fixture(t);
+  await f.join();
+  f.set("2026-12-01", "4,04 km", "5:15 /km");
+  assert.equal((await f.upload(1)).status, 200);
+  f.set("2026-12-02", "2 km");
+  assert.equal((await f.upload(2)).status, 200);
+  const readPaces = async () => (await f.getProfile()).runs.map(r => [r.actualMetres, r.paceSecondsPerKm]);
+  assert.deepEqual(await readPaces(), [[2000, null], [4040, 315]]);
+  const before = (await f.getState()).me;
+  f.set("2026-12-02", "2 km", "6:04 /km");
+  assert.deepEqual(await (await f.upload(2)).json(), {ok: true, changed: false, paceAdded: true});
+  assert.deepEqual(await readPaces(), [[2000, 364], [4040, 315]]);
+  assert.deepEqual((await f.getState()).me, before);
+  f.set("2026-12-02", "2 km", "6:14 /km");
+  assert.deepEqual(await (await f.upload(2)).json(), {ok: true, changed: false});
+  assert.deepEqual(await readPaces(), [[2000, 364], [4040, 315]]);
+  assert.doesNotMatch(JSON.stringify(await f.getState()), /paceSeconds/);
+  const [last] = (await f.getProfile()).runs;
+  await f.remove(last.id);
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM kr26_run_paces").first().n, 1);
+  assert.deepEqual(await readPaces(), [[4040, 315]]);
 });
 
 test("a long run clears up to 100 km when due, including a partial stage at 30 km", async t => {
