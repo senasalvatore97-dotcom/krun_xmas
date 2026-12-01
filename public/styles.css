@@ -463,10 +463,25 @@ input::placeholder { color: #a6a6a6 }
 #proof-hint strong, #proof-requirements strong { color: var(--ink); font-weight: 720 }
 .proof-map-tip { margin-top: 3px; font-size: .9rem; color: var(--muted) }
 .proof-privacy {
-  margin-top: 20px; padding-top: 13px; border-top: 1px solid var(--line);
-  display: grid; gap: 7px; color: var(--muted); font-size: .88rem; line-height: 1.45; text-wrap: pretty
+  margin-top: 18px; display: grid; gap: 12px;
+  font-size: .85rem; line-height: 1.45; text-wrap: pretty
 }
-.proof-privacy strong { color: var(--ink); font-weight: 650 }
+.proof-public-info, .proof-delete-note {
+  display: flex; align-items: flex-start; gap: 10px;
+}
+.proof-public-info {
+  padding: 12px; background: #e6e6e60b; color: #d3d3d3;
+  border: 1px solid var(--line); border-radius: 12px;
+}
+.proof-public-info strong {
+  display: block; margin-bottom: 3px; color: var(--ink); font-weight: 650;
+}
+.proof-privacy .icon { width: 18px; height: 18px; margin-top: 1px }
+.proof-public-info .icon { color: #dedede }
+.proof-delete-note {
+  padding-inline: 4px; color: #b8b8b8; font-size: .78rem;
+}
+.proof-delete-note .icon { color: #a8aea9; width: 17px; height: 17px }
 #proof-stage { padding-right: 28px }
 #proof-status:not(:empty) { margin-top: 12px }
 #proof-pick:disabled { opacity: .7; cursor: progress }

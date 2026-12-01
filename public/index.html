@@ -169,8 +169,14 @@
     <button id="proof-pick" class="primary full" type="button">Scegli screenshot</button>
     <p id="proof-status" role="status" aria-live="polite"></p>
     <div class="proof-privacy">
-      <p><strong>Nel tuo profilo pubblico</strong> verranno mostrati la data della corsa, i km percorsi e la data di caricamento. Se il passo medio è leggibile, comparirà anche quello.</p>
-      <p>Lo screenshot viene eliminato subito dopo la verifica.</p>
+      <div class="proof-public-info">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+        <p><strong>Nel tuo profilo pubblico</strong> verranno mostrati la data della corsa, i km percorsi e la data di caricamento.</p>
+      </div>
+      <div class="proof-delete-note">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4 6v5c0 4.7 3.1 8 8 10 4.9-2 8-5.3 8-10V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.7-4.7"/></svg>
+        <p>Lo screenshot viene eliminato subito dopo la verifica.</p>
+      </div>
     </div>
   </div>
 </dialog>
