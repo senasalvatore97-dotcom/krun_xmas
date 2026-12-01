@@ -127,16 +127,23 @@
     <p class="share-tip" id="share-tip" hidden>Per pubblicarla su Instagram, scegli l’immagine dalla galleria quando crei una Storia. Su iPhone puoi tenere premuta l’anteprima per salvarla in Foto.</p>
   </div>
 </dialog>
-<dialog id="proof-dialog" aria-labelledby="proof-title" aria-describedby="proof-hint">
+<dialog id="proof-dialog" aria-labelledby="proof-title" aria-describedby="proof-hint proof-requirements">
   <div class="modal-body">
     <button id="proof-close" class="close" type="button" aria-label="Chiudi verifica">×</button>
     <p class="eyebrow muted" id="proof-stage"></p>
     <h2 id="proof-title">Verifica la corsa</h2>
-    <p id="proof-hint">Carica uno screenshot di Strava o di un’altra app di corsa. Devono essere visibili la data e la distanza di una singola corsa.</p>
+    <p id="proof-hint">Carica uno screenshot da <strong>Strava</strong> o da un’altra app di corsa.</p>
+    <div id="proof-requirements">
+      <p>Mostra <strong>data e distanza</strong> di una singola corsa.</p>
+      <p class="proof-map-tip">Puoi ritagliare la mappa.</p>
+    </div>
     <input id="proof-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     <button id="proof-pick" class="primary full" type="button">Scegli screenshot</button>
     <p id="proof-status" role="status" aria-live="polite"></p>
-    <p class="muted proof-privacy">L’immagine viene subito scartata. Nel tuo profilo pubblico compariranno la data della corsa, i km percorsi e la data di caricamento. Puoi ritagliare la mappa.</p>
+    <div class="proof-privacy">
+      <p><strong>Nel profilo pubblico</strong><br>Data della corsa, km percorsi e data di caricamento.</p>
+      <p>Lo screenshot viene eliminato subito dopo la verifica.</p>
+    </div>
   </div>
 </dialog>
 <dialog id="rules-dialog" aria-labelledby="rules-title">
