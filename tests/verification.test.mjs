@@ -32,11 +32,10 @@ test("distance uses activity totals and supports km, miles and metres", () => {
 class LocalD1 {
   sqlite = new DatabaseSync(":memory:");
   prepare(sql) {
-    const statement = this.sqlite.prepare(sql);
     const bound = args => ({
       bind: (...values) => bound(values),
-      first: () => statement.get(...args),
-      all: () => ({results: statement.all(...args)})
+      first: () => this.sqlite.prepare(sql).get(...args),
+      all: () => ({results: this.sqlite.prepare(sql).all(...args)})
     });
     return bound([]);
   }
@@ -68,6 +67,7 @@ test("only verified runs change the score, with atomic deduplication, retry and 
       body: image ? Uint8Array.from([255, 216, 255, data]) : JSON.stringify(data)}), env);
   };
   const upload = (day, byte = 0) => send("/api/days/" + day, "PUT", byte, true);
+  const getProfile = async () => (await worker.fetch(new Request(origin + "/api/runners/1"), env)).json();
   assert.equal((await upload(1)).status, 401);
   assert.equal(readCount, 0);
   const join = await send("/api/join", "POST", {firstName: "Ada", lastName: "Rossi", nickname: "runner", code: "A".repeat(24)});
@@ -76,16 +76,38 @@ test("only verified runs change the score, with atomic deduplication, retry and 
   assert.equal((await upload(3)).status, 422); // 6 km required.
   transcript = {...fields, sport: "ride"};
   assert.equal((await upload(1)).status, 422);
-  transcript = fields;
+  transcript = {...fields, distance: "5,125 km", date: "yesterday"};
   assert.deepEqual(await (await upload(1)).json(), {ok: true, changed: true});
   assert.deepEqual(await (await upload(1)).json(), {ok: true, changed: false});
   assert.equal((await upload(4)).status, 409);
   assert.equal((await upload(4, 1)).status, 409); // Different screenshot of the same run.
+  const firstRun = {day: 1, km: 4, runDate: "2026-12-01", actualMetres: 5125, uploadedAt: midnightInRome};
+  assert.deepEqual((await getProfile()).runs, [firstRun]);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_events").first().n, 1);
   assert.equal((await send("/api/days/1", "PUT", {done: false})).status, 200);
+  assert.deepEqual((await getProfile()).runs, []);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_run_details").first().n, 0);
   assert.equal((await upload(4, 1)).status, 200);
   assert.equal(db.prepare("SELECT mask FROM kr26_runners").first().mask, 8);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM kr26_proofs").first().n, 1);
   const publicState = await worker.fetch(new Request(origin + "/api/state"), env);
-  assert.equal((await publicState.json()).runners[0].total, 4);
+  const state = await publicState.json();
+  assert.equal(state.runners[0].total, 4);
+  assert.equal(state.events[0].km, 4);
+  assert.doesNotMatch(JSON.stringify(state), /runDate|actualMetres|uploadedAt/);
+  transcript = {...fields, distance: "5,10 km", date: "today"};
+  assert.equal((await upload(2, 2)).status, 200);
+  const profile = await getProfile();
+  assert.equal(profile.total, 6);
+  assert.deepEqual(profile.runs, [
+    {day: 2, km: 2, runDate: "2026-12-02", actualMetres: 5100, uploadedAt: midnightInRome},
+    {...firstRun, day: 4}
+  ]);
+  // An older verified run has an upload event; a manual check never had a screenshot.
+  db.sqlite.exec("DELETE FROM kr26_run_details; UPDATE kr26_runners SET mask = mask | 1 WHERE id = 1");
+  const legacy = await getProfile();
+  assert.deepEqual(legacy.runs.find(run => run.day === 4),
+    {day: 4, km: 4, runDate: null, actualMetres: null, uploadedAt: midnightInRome});
+  assert.deepEqual(legacy.runs.find(run => run.day === 1),
+    {day: 1, km: 4, runDate: null, actualMetres: null, uploadedAt: null});
 });

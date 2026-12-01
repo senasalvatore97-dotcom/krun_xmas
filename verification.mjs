@@ -109,5 +109,5 @@ export async function readProof(request, ai, requiredKm, receivedAt) {
   // A second key recognizes another screenshot of the same run (e.g. light/dark).
   const activityKey = start || duration ? await digest(new TextEncoder().encode(
     [date, metres, start ? "start" : "duration", start || duration].join("|"))) : null;
-  return {imageKey: await digest(bytes), activityKey};
+  return {imageKey: await digest(bytes), activityKey, date, metres};
 }

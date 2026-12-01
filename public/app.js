@@ -8,6 +8,9 @@ const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const dateFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome"
 });
+const runDateFormatter = new Intl.DateTimeFormat("it-IT", {dateStyle: "long", timeZone: "UTC"});
+const uploadFormatter = new Intl.DateTimeFormat("it-IT", {dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Rome"});
+const runKmFormatter = new Intl.NumberFormat("it-IT", {maximumFractionDigits: 3});
 let me = null;
 let mode = "join";
 let refreshId = 0;
@@ -105,7 +108,22 @@ async function loadRunner(id) {
     const list = document.createDocumentFragment();
     for (const run of details.runs) {
       const row = el("li", "run-detail");
-      row.append(el("span", "", run.day + " dicembre"), el("strong", "", run.km + " km"));
+      const stage = "Tappa " + run.day + " · Obiettivo " + run.km + " km";
+      if (run.runDate && Number.isInteger(run.actualMetres)) {
+        const heading = el("div", "run-heading");
+        const date = el("time", "", runDateFormatter.format(new Date(run.runDate + "T00:00:00Z")));
+        date.dateTime = run.runDate;
+        const distance = runKmFormatter.format(run.actualMetres / 1000) + " km corsi";
+        heading.append(date, el("strong", "", distance));
+        row.append(heading, el("span", "run-meta", stage));
+      } else {
+        row.append(el("strong", "", stage), el("span", "run-meta", "Data e distanza della corsa non disponibili."));
+      }
+      if (run.uploadedAt != null) {
+        const uploaded = el("time", "run-meta", "Caricata il " + uploadFormatter.format(run.uploadedAt));
+        uploaded.dateTime = new Date(run.uploadedAt).toISOString();
+        row.append(uploaded);
+      }
       list.append(row);
     }
     $("runner-runs").replaceChildren(list);

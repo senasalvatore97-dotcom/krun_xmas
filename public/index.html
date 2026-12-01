@@ -136,7 +136,7 @@
     <input id="proof-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
     <button id="proof-pick" class="primary full" type="button">Scegli screenshot</button>
     <p id="proof-status" role="status" aria-live="polite"></p>
-    <p class="muted proof-privacy">L’immagine serve solo per la verifica e viene subito scartata. Puoi ritagliare la mappa.</p>
+    <p class="muted proof-privacy">L’immagine viene subito scartata. Nel tuo profilo pubblico compariranno la data della corsa, i km percorsi e la data di caricamento. Puoi ritagliare la mappa.</p>
   </div>
 </dialog>
 <dialog id="rules-dialog" aria-labelledby="rules-title">
@@ -164,7 +164,7 @@
         </div>
         <label for="nickname">Nickname</label>
         <input id="nickname" name="nickname" autocomplete="nickname" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="nickname-hint" required>
-        <p id="nickname-hint">In classifica comparirà il nickname. Chi lo tocca potrà vedere nome, cognome e tappe completate.</p>
+        <p id="nickname-hint">In classifica comparirà il nickname. Chi lo tocca vedrà nome, cognome e diario delle corse.</p>
       </fieldset>
       <fieldset id="login-fields" aria-label="Accesso con codice personale" hidden disabled>
         <label for="entry-field">Codice personale</label>
@@ -190,12 +190,12 @@
     <div id="runner-details" hidden>
       <p id="runner-fullname" class="sub"></p>
       <div class="runner-summary">
-        <p><strong id="runner-km"></strong><small>Chilometri</small></p>
+        <p><strong id="runner-km"></strong><small>Km challenge</small></p>
         <p><strong id="runner-count"></strong><small>Tappe su 25</small></p>
       </div>
-      <h3 class="runs-title">Corse completate</h3>
+      <h3 class="runs-title">Diario delle corse</h3>
       <p id="runner-empty" class="muted" hidden>Ancora nessuna tappa segnata.</p>
-      <ol id="runner-runs" class="runs-list" aria-label="Tappe completate"></ol>
+      <ol id="runner-runs" class="runs-list" aria-label="Corse registrate"></ol>
     </div>
   </div>
 </dialog>

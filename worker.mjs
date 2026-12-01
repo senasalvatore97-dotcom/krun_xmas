@@ -22,6 +22,11 @@ async function setup(db) {
         runner_id INTEGER NOT NULL REFERENCES kr26_runners(id) ON DELETE CASCADE,
         day INTEGER NOT NULL, image_key TEXT NOT NULL UNIQUE, activity_key TEXT,
         PRIMARY KEY (runner_id, day), UNIQUE (runner_id, activity_key))`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS kr26_run_details (
+        image_key TEXT PRIMARY KEY REFERENCES kr26_proofs(image_key) ON DELETE CASCADE,
+        run_date TEXT NOT NULL, metres INTEGER NOT NULL CHECK (metres > 0))`),
+      db.prepare(`CREATE INDEX IF NOT EXISTS kr26_completed_events
+        ON kr26_events(runner_id, day, id DESC) WHERE done = 1`),
       db.prepare(`CREATE TABLE IF NOT EXISTS kr26_proof_attempts (
         runner_id INTEGER PRIMARY KEY REFERENCES kr26_runners(id) ON DELETE CASCADE,
         window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)`)
@@ -100,13 +105,16 @@ async function verifyDay(request, env, hash, day, receivedAt) {
     .bind(runner.id, windowStart).first();
   if (!attempt) return failure("Hai fatto diversi tentativi. Riprova tra qualche minuto.", 429);
   const proof = await readProof(request, env.AI, distances[day - 1], receivedAt);
-  const [, event, , state] = await db.batch([
+  const [, event, , , state] = await db.batch([
     db.prepare(`INSERT INTO kr26_proofs (runner_id, day, image_key, activity_key)
       VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(runner.id, day, proof.imageKey, proof.activityKey),
     db.prepare(`INSERT INTO kr26_events (runner_id, day, done, happened)
       SELECT r.id, ?, 1, ? FROM kr26_runners r JOIN kr26_proofs p ON p.runner_id = r.id
       WHERE r.id = ? AND p.day = ? AND p.image_key = ? AND (r.mask & ?) = 0 RETURNING id`)
       .bind(day, receivedAt, runner.id, day, proof.imageKey, bit),
+    db.prepare(`INSERT INTO kr26_run_details (image_key, run_date, metres)
+      SELECT image_key, ?, ? FROM kr26_proofs WHERE runner_id = ? AND day = ? AND image_key = ?
+      ON CONFLICT(image_key) DO NOTHING`).bind(proof.date, proof.metres, runner.id, day, proof.imageKey),
     db.prepare(`UPDATE kr26_runners SET mask = mask | ? WHERE id = ?
       AND EXISTS (SELECT 1 FROM kr26_proofs WHERE runner_id = ? AND day = ? AND image_key = ?)`)
       .bind(bit, runner.id, runner.id, day, proof.imageKey),
@@ -133,12 +141,26 @@ async function handle(request, env) {
   const runnerRoute = route.match(/^\/api\/runners\/([1-9]\d{0,14})$/);
   if (method === "GET" && runnerRoute) {
     await setup(db);
-    const runner = await db.prepare(`SELECT r.name AS nickname, r.mask,
-      i.first_name AS firstName, i.last_name AS lastName
-      FROM kr26_runners r LEFT JOIN kr26_identities i ON i.runner_id = r.id WHERE r.id = ?`)
-      .bind(Number(runnerRoute[1])).first();
+    const runnerId = Number(runnerRoute[1]);
+    const [profile, proofs] = await db.batch([
+      db.prepare(`SELECT r.name AS nickname, r.mask, i.first_name AS firstName, i.last_name AS lastName
+        FROM kr26_runners r LEFT JOIN kr26_identities i ON i.runner_id = r.id WHERE r.id = ?`).bind(runnerId),
+      db.prepare(`SELECT p.day, d.run_date AS runDate, d.metres AS actualMetres,
+        (SELECT e.happened FROM kr26_events e WHERE e.runner_id = p.runner_id AND e.day = p.day
+         AND e.done = 1 ORDER BY e.id DESC LIMIT 1) AS uploadedAt
+        FROM kr26_proofs p LEFT JOIN kr26_run_details d ON d.image_key = p.image_key
+        WHERE p.runner_id = ?`).bind(runnerId)
+    ]);
+    const runner = profile.results[0];
     if (!runner) return failure("Runner non trovato.", 404);
-    const runs = completed(runner.mask).map(day => ({day, km: distances[day - 1]}));
+    const byDay = new Map(proofs.results.map(row => [row.day, row]));
+    const runs = completed(runner.mask).map(day => {
+      const proof = byDay.get(day);
+      return {day, km: distances[day - 1], runDate: proof?.runDate ?? null,
+        actualMetres: proof?.actualMetres ?? null, uploadedAt: proof?.uploadedAt ?? null};
+    });
+    runs.sort((a, b) => (b.runDate || "").localeCompare(a.runDate || "") ||
+      (b.uploadedAt ?? 0) - (a.uploadedAt ?? 0) || b.day - a.day);
     return reply({nickname: runner.nickname, firstName: runner.firstName, lastName: runner.lastName,
       total: runs.reduce((sum, run) => sum + run.km, 0), runs});
   }
