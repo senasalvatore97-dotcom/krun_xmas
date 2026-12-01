@@ -1,3 +1,5 @@
+import {readProof, VerificationError} from "./verification.mjs";
+
 const distances = [4, 2, 6, 4, 1, 7, 1, 4, 2, 7, 4, 2, 8, 2, 4, 1, 7, 4, 4, 9, 1, 4, 4, 3, 5];
 const cookieName = "__Host-krun26";
 const encoder = new TextEncoder();
@@ -15,7 +17,14 @@ async function setup(db) {
         first_name TEXT NOT NULL, last_name TEXT NOT NULL)`),
       db.prepare(`CREATE TABLE IF NOT EXISTS kr26_events (
         id INTEGER PRIMARY KEY, runner_id INTEGER NOT NULL REFERENCES kr26_runners(id),
-        day INTEGER NOT NULL, done INTEGER NOT NULL, happened INTEGER NOT NULL)`)
+        day INTEGER NOT NULL, done INTEGER NOT NULL, happened INTEGER NOT NULL)`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS kr26_proofs (
+        runner_id INTEGER NOT NULL REFERENCES kr26_runners(id) ON DELETE CASCADE,
+        day INTEGER NOT NULL, image_key TEXT NOT NULL UNIQUE, activity_key TEXT,
+        PRIMARY KEY (runner_id, day), UNIQUE (runner_id, activity_key))`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS kr26_proof_attempts (
+        runner_id INTEGER PRIMARY KEY REFERENCES kr26_runners(id) ON DELETE CASCADE,
+        window_start INTEGER NOT NULL, attempts INTEGER NOT NULL)`)
     ]);
     initialized.add(db);
   }
@@ -75,7 +84,40 @@ function validPersonalName(value) {
   return [...value].length <= 80 && /^[\p{L}][\p{L}\p{M} .’'ʼ·‐‑-]*$/u.test(value);
 }
 
+async function verifyDay(request, env, hash, day, receivedAt) {
+  const db = env.DB;
+  await setup(db);
+  const runner = hash && await db.prepare("SELECT id, mask FROM kr26_runners WHERE credential = ?").bind(hash).first();
+  if (!runner) return failure("Accedi per verificare la corsa.", 401);
+  const bit = 1 << (day - 1);
+  if (runner.mask & bit) return reply({ok: true, changed: false});
+
+  const windowStart = Math.floor(receivedAt / 300000);
+  const attempt = await db.prepare(`INSERT INTO kr26_proof_attempts (runner_id, window_start, attempts)
+    VALUES (?, ?, 1) ON CONFLICT(runner_id) DO UPDATE SET window_start = excluded.window_start,
+    attempts = CASE WHEN window_start = excluded.window_start THEN attempts + 1 ELSE 1 END
+    WHERE window_start <> excluded.window_start OR attempts < 12 RETURNING attempts`)
+    .bind(runner.id, windowStart).first();
+  if (!attempt) return failure("Hai fatto diversi tentativi. Riprova tra qualche minuto.", 429);
+  const proof = await readProof(request, env.AI, distances[day - 1], receivedAt);
+  const [, event, , state] = await db.batch([
+    db.prepare(`INSERT INTO kr26_proofs (runner_id, day, image_key, activity_key)
+      VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(runner.id, day, proof.imageKey, proof.activityKey),
+    db.prepare(`INSERT INTO kr26_events (runner_id, day, done, happened)
+      SELECT r.id, ?, 1, ? FROM kr26_runners r JOIN kr26_proofs p ON p.runner_id = r.id
+      WHERE r.id = ? AND p.day = ? AND p.image_key = ? AND (r.mask & ?) = 0 RETURNING id`)
+      .bind(day, receivedAt, runner.id, day, proof.imageKey, bit),
+    db.prepare(`UPDATE kr26_runners SET mask = mask | ? WHERE id = ?
+      AND EXISTS (SELECT 1 FROM kr26_proofs WHERE runner_id = ? AND day = ? AND image_key = ?)`)
+      .bind(bit, runner.id, runner.id, day, proof.imageKey),
+    db.prepare("SELECT mask FROM kr26_runners WHERE id = ?").bind(runner.id)
+  ]);
+  if (!(state.results[0].mask & bit)) return failure("Questa corsa è già stata usata per un’altra tappa.", 409);
+  return reply({ok: true, changed: event.results.length > 0});
+}
+
 async function handle(request, env) {
+  const receivedAt = Date.now();
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
   if (!env.DB) return failure("Il calendario è pronto. Le iscrizioni apriranno appena sarà collegato il database del club.", 503);
@@ -102,6 +144,10 @@ async function handle(request, env) {
   }
   if (!["POST", "PUT"].includes(method)) return failure("Operazione non disponibile.", 405);
   if (request.headers.get("Origin") !== url.origin) return failure("Riapri la pagina del club per continuare.", 403);
+  const dayRoute = route.match(/^\/api\/days\/([1-9]|1\d|2[0-5])$/);
+  if (dayRoute && method === "PUT" && request.headers.get("Content-Type") === "image/jpeg") {
+    return verifyDay(request, env, hash, Number(dayRoute[1]), receivedAt);
+  }
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) return failure("Formato non valido.", 415);
   if (Number(request.headers.get("Content-Length")) > 2048) return failure("Richiesta troppo grande.", 413);
   const reader = request.body?.getReader();
@@ -158,18 +204,17 @@ async function handle(request, env) {
   const owner = hash && await db.prepare("SELECT id FROM kr26_runners WHERE credential = ?").bind(hash).first();
   if (!owner) return failure("Accedi per aggiornare il tuo calendario.", 401);
   if (method === "POST" && route === "/api/code" && allowedKeys(body, [])) return reply({code});
-  const match = route.match(/^\/api\/days\/([1-9]|1\d|2[0-5])$/);
-  if (!match || method !== "PUT") return failure("Percorso non disponibile.", 404);
+  if (!dayRoute || method !== "PUT") return failure("Percorso non disponibile.", 404);
   if (!allowedKeys(body, ["done"]) || typeof body.done !== "boolean") return failure("Spunta non valida.", 400);
-  const day = Number(match[1]);
+  if (body.done) return failure("Per completare una tappa serve il riepilogo della corsa. Ricarica la pagina.", 422);
+  const day = Number(dayRoute[1]);
   const bit = 1 << (day - 1);
-  const target = body.done ? bit : 0;
-  // Record only real transitions, atomically with the matching bit update.
   const [transition] = await db.batch([
     db.prepare(`INSERT INTO kr26_events (runner_id, day, done, happened)
-      SELECT id, ?, ?, ? FROM kr26_runners WHERE id = ? AND (mask & ?) <> ? RETURNING id`)
-      .bind(day, Number(body.done), Date.now(), owner.id, bit, target),
-    db.prepare("UPDATE kr26_runners SET mask = ((mask & ?) | ?) WHERE id = ?").bind(~bit, target, owner.id)
+      SELECT id, ?, 0, ? FROM kr26_runners WHERE id = ? AND (mask & ?) <> 0 RETURNING id`)
+      .bind(day, receivedAt, owner.id, bit),
+    db.prepare("UPDATE kr26_runners SET mask = mask & ? WHERE id = ?").bind(~bit, owner.id),
+    db.prepare("DELETE FROM kr26_proofs WHERE runner_id = ? AND day = ?").bind(owner.id, day)
   ]);
   return reply({ok: true, changed: transition.results.length > 0});
 }
@@ -177,6 +222,9 @@ async function handle(request, env) {
 export default {
   async fetch(request, env) {
     try { return await handle(request, env); }
-    catch { return failure("Il servizio è momentaneamente occupato. Riprova tra poco.", 503); }
+    catch (error) {
+      if (error instanceof VerificationError) return failure(error.message, error.status);
+      return failure("Il servizio è momentaneamente occupato. Riprova tra poco.", 503);
+    }
   }
 };

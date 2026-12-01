@@ -17,6 +17,7 @@ let toastTimer;
 let signupCode = "";
 let publicSignature = null;
 let loaded = false;
+let proofCell = null;
 let selectedRunner = null;
 let detailSequence = 0;
 
@@ -34,10 +35,11 @@ function newCode() {
 }
 async function request(path, method = "GET", data) {
   if (localPreview) throw new Error("Per accedere, apri il sito pubblico del club.");
-  const options = {method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(15000)};
+  const image = data instanceof Blob;
+  const options = {method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(image ? 90000 : 15000)};
   if (data !== undefined) {
-    options.headers = {"Content-Type": "application/json"};
-    options.body = JSON.stringify(data);
+    options.headers = {"Content-Type": image ? data.type : "application/json"};
+    options.body = image ? data : JSON.stringify(data);
   }
   let response;
   try { response = await fetch(path, options); }
@@ -135,6 +137,7 @@ rulesDialog.addEventListener("click", event => {
 function paint(data) {
   const previousId = me?.id;
   me = data.me;
+  if (previousId !== me?.id && $("proof-dialog").open) $("proof-dialog").close();
   const recovery = $("code-recovery");
   if (recovery) recovery.hidden = !me;
   if (previousId !== me?.id && dialog.open && !$("profile").hidden) {
@@ -156,7 +159,7 @@ function paint(data) {
   $("account").textContent = me ? "Il mio profilo" : "Accedi";
   $("score-action").textContent = me ? "Il mio codice personale" : "Entra nella challenge";
   $("hero-action").textContent = me ? "Segna la tua corsa" : "Partecipa alla challenge";
-  $("calendar-hint").textContent = me ? "Tocca una tappa per spuntarla. Tocca di nuovo per correggerla." : "Seleziona una tappa per segnare la tua corsa.";
+  $("calendar-hint").textContent = me ? "Tocca una tappa per verificare la corsa. Tocca una spunta per rimuoverla." : "Seleziona una tappa per segnare la tua corsa.";
   for (const cell of cells) cell.setAttribute("aria-checked", String(days.has(Number(cell.dataset.day))));
   paintGroup(data.runners, data.events);
 }
@@ -312,19 +315,90 @@ function celebrate(cell) {
   cell.append(burst);
   setTimeout(() => burst.remove(), 950);
 }
+const proofDialog = $("proof-dialog");
+const proofFile = $("proof-file");
+const proofPick = $("proof-pick");
+const proofStatus = $("proof-status");
+
+function openProof(cell) {
+  proofCell = cell;
+  $("proof-stage").textContent = "TAPPA " + cell.dataset.day + " · " + cell.dataset.km + " KM";
+  proofStatus.textContent = "";
+  proofPick.textContent = "Scegli screenshot";
+  proofDialog.showModal();
+  proofPick.focus();
+}
+$("proof-close").addEventListener("click", () => { if (!writing) proofDialog.close(); });
+proofDialog.addEventListener("cancel", e => { if (writing) e.preventDefault(); });
+proofDialog.addEventListener("close", () => { proofFile.value = ""; proofCell = null; });
+proofPick.addEventListener("click", () => proofFile.click());
+
+async function prepareImage(file) {
+  if (file.size > 20 * 1024 * 1024) throw new Error("L’immagine è troppo grande. Ritaglia il riepilogo e riprova.");
+  const url = URL.createObjectURL(file);
+  const canvas = document.createElement("canvas");
+  try {
+    const img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch { throw new Error("Scegli uno screenshot in formato PNG, JPEG o WebP."); }
+    const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d", {alpha: false});
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .9));
+    if (!blob) throw new Error("Non riesco ad aprire l’immagine. Scegli un altro screenshot.");
+    return blob;
+  } finally { canvas.width = canvas.height = 0; URL.revokeObjectURL(url); }
+}
+
+async function saveDay(cell, data) {
+  const done = data instanceof Blob;
+  const result = await request("/api/days/" + cell.dataset.day, "PUT", data);
+  if (done) {
+    proofDialog.close();
+    if (result.changed) celebrate(cell);
+  }
+  if (await refresh(true)) {
+    toast(done ? (me?.total === 100 ? "100 km. Hai raggiunto il traguardo!" : "Corsa verificata · +" + cell.dataset.km + " km") : "Spunta rimossa.");
+  } else { toast("Modifica salvata. Il contatore si aggiornerà alla riconnessione."); }
+}
+
+proofFile.addEventListener("change", async () => {
+  const file = proofFile.files[0];
+  const cell = proofCell;
+  proofFile.value = "";
+  if (!file || !cell || writing || !me) return;
+  busy(true);
+  proofPick.disabled = $("proof-close").disabled = true;
+  proofStatus.classList.remove("form-error");
+  proofStatus.textContent = "Controllo data e distanza…";
+  cell.setAttribute("aria-busy", "true");
+  try {
+    await saveDay(cell, await prepareImage(file));
+  } catch (error) {
+    proofStatus.classList.add("form-error");
+    proofStatus.textContent = error.message;
+    proofPick.textContent = "Scegli un altro screenshot";
+    await refresh(true);
+  } finally {
+    busy(false);
+    proofPick.disabled = $("proof-close").disabled = false;
+    cell.removeAttribute("aria-busy");
+    if (proofDialog.open) proofPick.focus();
+  }
+});
+
 $("days").addEventListener("click", async e => {
   const cell = e.target.closest("button[data-day]");
   if (!cell || writing) return;
   if (!me) { entry("join"); return; }
-  const done = cell.getAttribute("aria-checked") !== "true";
-  busy(true); cell.setAttribute("aria-busy","true");
-  try {
-    const result = await request("/api/days/" + cell.dataset.day, "PUT", {done});
-    if (done && result.changed) celebrate(cell);
-    if (await refresh(true)) {
-      toast(done ? (me?.total === 100 ? "100 km. Hai raggiunto il traguardo!" : "Tappa salvata · +" + cell.dataset.km + " km") : "Spunta rimossa.");
-    } else { toast("Modifica salvata. Il contatore si aggiornerà alla riconnessione."); }
-  } catch (error) { toast(error.message); await refresh(true); }
+  if (cell.getAttribute("aria-checked") !== "true") { openProof(cell); return; }
+  busy(true); cell.setAttribute("aria-busy", "true");
+  try { await saveDay(cell, {done: false}); }
+  catch (error) { toast(error.message); await refresh(true); }
   finally { busy(false); cell.removeAttribute("aria-busy"); }
 });
 // Highlight the mobile shortcut for the section currently in view.

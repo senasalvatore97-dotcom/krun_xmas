@@ -437,3 +437,8 @@ input::placeholder { color: #a6a6a6 }
   .day[aria-checked="true"] { border: 2px solid Highlight }
   .day[aria-checked="true"] .check::after { border-color: ButtonText }
 }
+
+.proof-privacy { margin-top: 16px; font-size: .88rem; line-height: 1.45 }
+#proof-stage { padding-right: 28px }
+#proof-status:not(:empty) { margin-top: 12px }
+#proof-pick:disabled { opacity: .7; cursor: progress }
