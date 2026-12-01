@@ -134,8 +134,10 @@ async function loadRunner(id) {
     if (selectedRunner === id && requestId === detailSequence) $("runner-status").textContent = error.message;
   }
 }
-function openRunner(runner) {
+function openRunner(runner, personal = false) {
   selectedRunner = runner.id;
+  $("runner-account-actions").hidden = !personal;
+  $("runner-context").textContent = personal ? "IL MIO PROFILO" : "CLASSIFICA";
   $("runner-title").textContent = runner.name;
   $("runner-status").textContent = "Caricamento delle corse…";
   $("runner-details").hidden = true;
@@ -155,6 +157,9 @@ rulesDialog.addEventListener("click", event => {
 function paint(data) {
   const previousId = me?.id;
   me = data.me;
+  if (previousId !== me?.id && $("runner-dialog").open && !$("runner-account-actions").hidden) {
+    $("runner-dialog").close();
+  }
   if (previousId !== me?.id && $("proof-dialog").open) $("proof-dialog").close();
   const recovery = $("code-recovery");
   if (recovery) recovery.hidden = !me;
@@ -244,24 +249,42 @@ function showProfile(code, welcome = false) {
 async function recoverCode() {
   if (!me || writing) return;
   const runnerId = me.id;
+  const fromProfile = $("runner-dialog").open;
   try {
     const data = await request("/api/code", "POST", {});
-    if (me?.id === runnerId) showProfile(data.code);
-  } catch (error) { toast(error.message); await refresh(true); }
+    if (me?.id !== runnerId) return;
+    if (fromProfile) {
+      if (!$("runner-dialog").open || selectedRunner !== runnerId || $("runner-account-actions").hidden) return;
+      $("runner-dialog").close();
+    }
+    showProfile(data.code);
+  } catch (error) {
+    if (fromProfile && $("runner-dialog").open && selectedRunner === runnerId) {
+      $("runner-status").textContent = error.message;
+    } else {
+      toast(error.message);
+      await refresh(true);
+    }
+  }
 }
-function account(guestMode) {
+function joinOrRecoverCode() {
   if (writing) return;
   if (me) return recoverCode();
-  entry(guestMode);
+  entry("join");
 }
 function goToCalendar() {
   $("calendario").scrollIntoView({block:"start"});
   (cells.find(cell => cell.getAttribute("aria-current") === "date") || cells[0]).focus({preventScroll:true});
 }
-$("hero-action").addEventListener("click", () => me ? goToCalendar() : account("join"));
-$("account").addEventListener("click", () => account("login"));
+$("hero-action").addEventListener("click", () => me ? goToCalendar() : joinOrRecoverCode());
+$("account").addEventListener("click", () => {
+  if (writing) return;
+  if (me) openRunner(me, true);
+  else entry("login");
+});
+$("runner-code").addEventListener("click", recoverCode);
 $("recover-code")?.addEventListener("click", recoverCode);
-$("score-action").addEventListener("click", () => account("join"));
+$("score-action").addEventListener("click", joinOrRecoverCode);
 $("switch-mode").addEventListener("click", () => { if (!writing) entry(mode === "join" ? "login" : "join"); });
 $("close").addEventListener("click", () => { if (!writing) dialog.close(); });
 dialog.addEventListener("cancel", e => { if (writing) e.preventDefault(); });
@@ -279,7 +302,7 @@ $("copy").addEventListener("click", async () => {
 function busy(value) {
   writing = value;
   if (value) { ++refreshId; reading = false; }
-  for (const id of ["submit", "switch-mode", "logout", "finish", "close"]) $(id).disabled = value;
+  for (const id of ["submit", "switch-mode", "logout", "finish", "close", "runner-code", "runner-logout"]) $(id).disabled = value;
 }
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
@@ -313,18 +336,23 @@ $("form").addEventListener("submit", async e => {
   } catch (error) { $("form-error").textContent = error.message; }
   finally { busy(false); }
 });
-$("logout").addEventListener("click", async () => {
+async function logout() {
   if (writing) return;
   busy(true);
   try {
     await request("/api/logout", "POST", {});
-    me = null; loaded = false; publicSignature = null;
+    loaded = false; publicSignature = null;
     paint({me:null,runners:[],events:[]});
     dialog.close();
     await refresh(true); toast("Hai effettuato l’uscita.");
-  } catch (error) { $("code-status").textContent = error.message; }
-  finally { busy(false); }
-});
+  } catch (error) {
+    if (dialog.open) $("code-status").textContent = error.message;
+    else if ($("runner-dialog").open) $("runner-status").textContent = error.message;
+    else toast(error.message);
+  } finally { busy(false); }
+}
+$("logout").addEventListener("click", logout);
+$("runner-logout").addEventListener("click", logout);
 function celebrate(cell) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const burst = el("span", "confetti");

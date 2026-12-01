@@ -278,6 +278,7 @@ ol { list-style: none; padding: 0 }
 .runner-button:hover { background: #ffffff0d }
 .runner-button:focus-visible { outline-offset: -2px }
 .runner-button::after { content: ""; width: 6px; height: 6px; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg) }
+#runner-account-actions { justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line) }
 #runner-title,#runner-fullname { overflow-wrap: anywhere }
 #runner-status:not(:empty) { color: var(--muted); margin-block: 10px }
 .runner-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 15px 0 19px }

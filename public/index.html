@@ -20,7 +20,7 @@
 <header class="mast"><div class="shell head">
   <a class="brand" href="#inizio" aria-label="K Run Club, inizio"><img class="brand-logo" src="./assets/krun-lockup.png" width="634" height="297" alt="K Run Club by Kratere"></a>
   <nav class="headnav" aria-label="Menu principale"><a class="desk" href="#calendario">Calendario</a><a class="desk" href="#gruppo">Classifica</a>
-    <a class="social head-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a><button type="button" class="outline" id="account">Accedi</button></nav>
+    <a class="social head-social" href="https://www.instagram.com/k_runsquad/" target="_blank" rel="noopener noreferrer" aria-label="K Run Club su Instagram, apre una nuova scheda"><svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.25" y="3.25" width="17.5" height="17.5" rx="5"/><circle cx="12" cy="12" r="4.15"/><circle cx="17.6" cy="6.65" r=".9" fill="currentColor" stroke="none"/></svg><span>@k_runsquad</span></a><button type="button" class="outline" id="account" aria-haspopup="dialog">Accedi</button></nav>
 </div></header>
 <main id="inizio" class="shell">
   <section class="hero glass" aria-labelledby="challenge-title">
@@ -191,7 +191,7 @@
 <dialog id="runner-dialog" aria-labelledby="runner-title">
   <div class="modal-body">
     <button type="button" class="close" id="runner-close" aria-label="Chiudi scheda runner">×</button>
-    <p class="eyebrow muted">CLASSIFICA</p>
+    <p class="eyebrow muted" id="runner-context">CLASSIFICA</p>
     <h2 id="runner-title"></h2>
     <p id="runner-status" role="status"></p>
     <div id="runner-details" hidden>
@@ -203,6 +203,10 @@
       <h3 class="runs-title">Diario delle corse</h3>
       <p id="runner-empty" class="muted" hidden>Ancora nessuna tappa segnata.</p>
       <ol id="runner-runs" class="runs-list" aria-label="Corse registrate"></ol>
+    </div>
+    <div id="runner-account-actions" class="modal-actions" hidden>
+      <button id="runner-code" class="outline" type="button" aria-haspopup="dialog">Recupera codice</button>
+      <button id="runner-logout" class="textbtn" type="button">Esci</button>
     </div>
   </div>
 </dialog>
