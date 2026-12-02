@@ -1,101 +1,44 @@
-@font-face {
-  font-family: Archivo;
-  src: url("/challenge/assets/archivo.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
+.club-home { padding-bottom: clamp(2.5rem, 6vw, 5rem); }
 
-:root {
-  color-scheme: dark;
-  --paper: #f5f4ef;
-  --red: #ff585d;
-  --line: #444441;
-  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-family: Archivo, "Helvetica Neue", Arial, sans-serif;
-  color: var(--paper);
-  background: #111110;
-}
-
-* { box-sizing: border-box; }
-body, h1, h2, p { margin: 0; }
-a { color: inherit; }
-a:focus-visible { outline: 3px solid var(--paper); outline-offset: 6px; }
-.page { width: min(100%, 96rem); margin-inline: auto; padding: 0 clamp(1.25rem, 5vw, 5rem) 2rem; }
-.masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 5.5rem;
-  border-bottom: 1px solid var(--line);
-}
-.lockup { width: 6.25rem; height: auto; display: block; }
-.instagram { padding-block: .8rem; font-size: .95rem; text-underline-offset: .3em; }
-.instagram:hover { color: var(--red); }
-.intro {
-  position: relative;
-  isolation: isolate;
+.club-hero {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  min-height: clamp(24rem, 62svh, 42rem);
+  min-height: clamp(27rem, calc(100svh - 10rem), 51rem);
 }
-.intro-copy { position: relative; z-index: 1; padding-block: clamp(3rem, 7vw, 6rem); }
-.place, .date { font: .85rem/1.5 var(--mono); letter-spacing: .045em; }
-.place { margin-bottom: clamp(1.5rem, 4vw, 3rem); color: #bfbfba; }
-.place span { color: var(--red); padding-inline: .35em; }
-h1, h2 { font-weight: 800; letter-spacing: -.065em; }
-h1 { font-size: clamp(2.6rem, 6.9vw, 7.5rem); line-height: .96; }
-.period { color: var(--red); }
-.description { max-width: 35ch; margin-top: 1.65rem; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.5; color: #c4c4bf; }
-.art { align-self: stretch; position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; }
-.track { position: absolute; width: 145%; height: 45%; transform: rotate(-32deg); z-index: -1; }
-.track i { position: absolute; inset: 0; border: 1px solid #494947; border-radius: 999px; }
-.track i:nth-child(2) { inset: .65rem; }
-.track i:nth-child(3) { inset: 1.3rem; border-color: #833f41; }
-.track i:nth-child(4) { inset: 1.95rem; }
-.mark { width: 53%; max-width: 18rem; height: auto; }
-.challenge {
-  border-block: 1px solid var(--line);
+.club-hero h1 {
+  font-size: clamp(2.7rem, 5.6vw, 5rem);
+  line-height: .96;
+}
+.club-hero h1 span { font-size: 1em; }
+.club-hero .intro { margin-bottom: 0; }
+
+.club-challenge {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: clamp(1.25rem, 3vw, 3rem);
-  padding-block: clamp(1.75rem, 4vw, 3rem);
+  margin-top: clamp(2rem, 5vw, 4.5rem);
+  padding-block: clamp(1.75rem, 3vw, 2.75rem);
+  border-block: 1px solid var(--line);
 }
-.date { color: #bfbfba; }
-.date span { display: block; margin-bottom: .2rem; color: var(--red); }
-h2 { font-size: clamp(1.9rem, 3.8vw, 4rem); line-height: 1.05; }
-.cta {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 3.2rem;
-  padding: .8rem 1.5rem;
-  border-radius: 99px;
-  background: var(--paper);
-  color: #111110;
-  font-weight: 750;
-  text-decoration: none;
-}
-.cta:hover { background: var(--red); }
+.club-date { color: var(--muted); font: .85rem/1.5 var(--mono); }
+.club-date span { display: block; color: var(--red); }
+.club-challenge h2 { font-size: clamp(1.9rem, 3.8vw, 3.4rem); }
+.club-challenge .primary { display: inline-flex; align-items: center; justify-content: center; }
 
-@media (max-width: 48rem) {
-  .masthead { min-height: 4.5rem; }
-  .lockup { width: 5rem; }
-  .intro { min-height: 21rem; display: block; }
-  .intro-copy { padding: 3.25rem 0 2.5rem; }
-  h1 { font-size: clamp(2.55rem, 8.6vw, 4.6rem); }
-  .art { position: absolute; z-index: -1; inset: 0 0 0 35%; opacity: .16; }
-  .mark { position: absolute; width: 68%; right: 3%; top: 15%; }
-  .description { max-width: 30ch; }
-  .challenge { grid-template-columns: 1fr; gap: .9rem; }
-  .date { display: flex; flex-wrap: wrap; column-gap: .85rem; }
-  .date span { margin: 0; }
-  .cta { justify-self: start; margin-top: .45rem; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .mark { animation: settle .85s cubic-bezier(.18,.75,.2,1) both; }
-  @keyframes settle { from { opacity: 0; transform: translateY(.8rem); } to { opacity: 1; transform: none; } }
+@media (max-width: 750px) {
+  .club-hero {
+    justify-content: center;
+    align-items: stretch;
+    min-height: clamp(24rem, calc(90svh - 4.5rem), 44rem);
+  }
+  .club-hero .art {
+    flex: 1 0 auto;
+    height: clamp(10rem, 32svh, 19rem);
+  }
+  .club-hero .herotext { padding-block: 1rem 2rem; }
+  .club-hero h1 { font-size: clamp(2.45rem, 9.4vw, 4.7rem); }
+  .club-challenge { grid-template-columns: 1fr; gap: .85rem; }
+  .club-date { display: flex; flex-wrap: wrap; column-gap: .85rem; }
+  .club-challenge .primary { justify-self: start; margin-top: .45rem; }
 }

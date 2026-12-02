@@ -6,7 +6,7 @@
   if (!art || !window.matchMedia || !("IntersectionObserver" in window)) return;
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const sections = document.querySelectorAll(".rules-strip, .score, .calendar > h2, .daygrid .day, .groupintro, .groupgrid .panel");
+  const sections = document.querySelectorAll("[data-scroll-reveal], .rules-strip, .score, .calendar > h2, .daygrid .day, .groupintro, .groupgrid .panel");
   let frame = 0;
   let heroVisible = false;
 
