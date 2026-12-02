@@ -12,6 +12,13 @@
 .club-hero h1 span { font-size: 1em; }
 .club-hero .intro { margin-bottom: 0; }
 
+/* Match the lap tracer's 800 × 330 viewBox at every screen size. */
+.club-hero .speedway {
+  aspect-ratio: 800 / 330;
+  height: auto;
+  max-height: none;
+}
+
 .club-challenge {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -39,13 +46,17 @@
 
 @media (max-width: 750px) {
   .club-hero {
-    justify-content: center;
     align-items: stretch;
-    min-height: clamp(24rem, calc(90svh - 4.5rem), 44rem);
+    min-height: 0;
   }
   .club-hero .art {
-    flex: 1 0 auto;
-    height: clamp(10rem, 32svh, 19rem);
+    flex: none;
+    aspect-ratio: 1.52;
+    height: auto;
+  }
+  .club-hero .speedway {
+    width: 88%;
+    transform: translateY(var(--track-drift, 0px)) rotate(-18deg);
   }
   .club-hero .herotext { padding-block: 1rem 2rem; }
   .club-hero h1 { font-size: clamp(2.45rem, 9.4vw, 4.7rem); }
