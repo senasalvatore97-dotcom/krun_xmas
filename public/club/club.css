@@ -26,6 +26,17 @@
 .club-challenge h2 { font-size: clamp(1.9rem, 3.8vw, 3.4rem); }
 .club-challenge .primary { display: inline-flex; align-items: center; justify-content: center; }
 
+.club-box {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: clamp(1.25rem, 4vw, 4rem);
+  padding-block: clamp(2.5rem, 6vw, 5rem) 1rem;
+}
+.club-box p { max-width: 45ch; color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.25rem); }
+.club-links { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.35rem; }
+.club-links a { display: inline-flex; align-items: center; justify-content: center; }
+
 @media (max-width: 750px) {
   .club-hero {
     justify-content: center;
@@ -38,6 +49,7 @@
   }
   .club-hero .herotext { padding-block: 1rem 2rem; }
   .club-hero h1 { font-size: clamp(2.45rem, 9.4vw, 4.7rem); }
+  .club-box { grid-template-columns: 1fr; gap: .9rem; }
   .club-challenge { grid-template-columns: 1fr; gap: .85rem; }
   .club-date { display: flex; flex-wrap: wrap; column-gap: .85rem; }
   .club-challenge .primary { justify-self: start; margin-top: .45rem; }
