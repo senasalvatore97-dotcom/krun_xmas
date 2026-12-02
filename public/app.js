@@ -100,7 +100,7 @@ function listStages(days) { return stageList.format(days.map(String)); }
 async function loadRunner(id) {
   const requestId = ++detailSequence;
   try {
-    const details = await request("/api/runners/" + id);
+    const details = await request("./api/runners/" + id);
     if (selectedRunner !== id || requestId !== detailSequence) return;
     $("runner-title").textContent = details.nickname;
     const fullName = [details.firstName, details.lastName].filter(Boolean).join(" ");
@@ -234,7 +234,7 @@ async function refresh(force = false) {
   const id = ++refreshId;
   reading = true;
   try {
-    const state = await request("/api/state");
+    const state = await request("./api/state");
     if (id !== refreshId) return false;
     paint(state);
     if (selectedRunner !== null) void loadRunner(selectedRunner);
@@ -266,6 +266,7 @@ function entry(which) {
   $("join-fields").disabled = !join;
   $("login-fields").hidden = join;
   $("login-fields").disabled = join;
+  $("legacy-recovery").hidden = window.location.hostname !== "krun.it";
   $("entry-field").value = "";
   $("submit").textContent = join ? "Iscrivimi" : "Accedi al mio calendario";
   $("switch-mode").textContent = join ? "Già in gara? Entra con il tuo codice" : "Prima volta? Iscriviti alla challenge";
@@ -285,7 +286,7 @@ async function recoverCode() {
   const runnerId = me.id;
   const fromProfile = $("runner-dialog").open;
   try {
-    const data = await request("/api/code", "POST", {});
+    const data = await request("./api/code", "POST", {});
     if (me?.id !== runnerId) return;
     if (fromProfile) {
       if (!$("runner-dialog").open || selectedRunner !== runnerId || $("runner-account-actions").hidden) return;
@@ -348,7 +349,7 @@ $("form").addEventListener("submit", async e => {
       try { signupCode ||= sessionStorage.getItem("kr26-pending") || ""; } catch {}
       signupCode ||= newCode();
       try { sessionStorage.setItem("kr26-pending", signupCode); } catch {}
-      await request("/api/join", "POST", {
+      await request("./api/join", "POST", {
         firstName: $("first-name").value.trim(),
         lastName: $("last-name").value.trim(),
         nickname: $("nickname").value.trim(),
@@ -360,7 +361,7 @@ $("form").addEventListener("submit", async e => {
       await refresh(true);
       showProfile(saved, true);
     } else {
-      await request("/api/login", "POST", {code:$("entry-field").value.trim()});
+      await request("./api/login", "POST", {code:$("entry-field").value.trim()});
       if (await refresh(true)) {
         dialog.close(); goToCalendar(); toast("Hai ritrovato il tuo calendario.");
       } else {
@@ -374,7 +375,7 @@ async function logout() {
   if (writing) return;
   busy(true);
   try {
-    await request("/api/logout", "POST", {});
+    await request("./api/logout", "POST", {});
     loaded = false; publicSignature = null;
     paint({me:null,runners:[],events:[]});
     dialog.close();
@@ -438,7 +439,7 @@ async function removeRun(id) {
   if (writing || !window.confirm("Rimuovere questa corsa dal diario e ricalcolare i tuoi progressi?")) return;
   busy(true);
   try {
-    await request("/api/runs/" + id + "/remove", "POST", {});
+    await request("./api/runs/" + id + "/remove", "POST", {});
     await refresh(true);
     if ($("runner-dialog").open && selectedRunner === me?.id) await loadRunner(me.id);
   } catch (error) { $("runner-status").textContent = error.message; }
@@ -446,7 +447,7 @@ async function removeRun(id) {
 }
 
 async function saveRun(image) {
-  const result = await request("/api/runs", "POST", image);
+  const result = await request("./api/runs", "POST", image);
   proofDialog.close();
   if (!await refresh(true)) { toast("Corsa salvata. Il contatore si aggiornerà alla riconnessione."); return; }
   if (!result.changed) { toast(result.paceAdded ? "Passo medio aggiunto alla corsa nel diario." : "Questa corsa è già nel tuo diario."); return; }

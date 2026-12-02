@@ -112,10 +112,27 @@ async function verifyRun(request, env, hash, receivedAt) {
 async function handle(request, env) {
   const receivedAt = Date.now();
   const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+  const mount = "/challenge";
+  const mounted = url.pathname === mount || url.pathname.startsWith(mount + "/");
+  const legacy = url.hostname === "krun.sena-salvatore97.workers.dev";
+  const read = request.method === "GET" || request.method === "HEAD";
+  const home = ["/", "/index.html", mount, mount + "/", mount + "/index.html"].includes(url.pathname);
+  if (legacy && read && home && env.REDIRECT_LEGACY === "true" && url.searchParams.get("recupera") !== "1") {
+    return Response.redirect("https://krun.it/challenge/" + url.search, 302);
+  }
+  if (url.hostname === "krun.it" && !mounted) return fetch(request);
+  if (read && (url.pathname === mount || url.pathname === mount + "/index.html")) {
+    url.pathname = mount + "/";
+    return Response.redirect(url.href, 308);
+  }
+  const route = mounted ? url.pathname.slice(mount.length) || "/" : url.pathname;
+  if (!route.startsWith("/api/")) {
+    if (!mounted) return env.ASSETS.fetch(request);
+    url.pathname = route;
+    return env.ASSETS.fetch(new Request(url, request));
+  }
   if (!env.DB) return failure("Il calendario è pronto. Le iscrizioni apriranno appena sarà collegato il database del club.", 503);
   const db = env.DB;
-  const route = url.pathname;
   const method = request.method;
   const code = readCookie(request);
   const hash = await credential(code);
