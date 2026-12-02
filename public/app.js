@@ -24,6 +24,28 @@ let proofCell = null;
 let selectedRunner = null;
 let detailSequence = 0;
 
+function redirectIfNewSiteIsReachable() {
+  const source = new URL(window.location.href);
+  if (source.hostname !== "krun.sena-salvatore97.workers.dev" ||
+      !["/", "/index.html", "/challenge", "/challenge/", "/challenge/index.html"].includes(source.pathname) ||
+      source.searchParams.get("recupera") === "1") return;
+
+  // During DNS propagation the parking page returns HTML even for image requests.
+  const destination = new URL("https://krun.it/challenge/");
+  const logo = new Image();
+  const expires = performance.now() + 6000;
+  logo.referrerPolicy = "no-referrer";
+  logo.onload = () => {
+    if (logo.naturalWidth !== 309 || logo.naturalHeight !== 297 || performance.now() > expires ||
+        document.hidden || document.querySelector("dialog[open]") || writing ||
+        window.location.href !== source.href) return;
+    destination.search = source.search;
+    destination.hash = source.hash;
+    window.location.replace(destination.href);
+  };
+  logo.src = new URL("assets/krun-mark.png", destination).href;
+}
+
 function toast(message) {
   $("toast").textContent = message;
   clearTimeout(toastTimer);
@@ -538,6 +560,7 @@ if (localPreview) {
   $("board").replaceChildren(el("li", "empty", "La classifica è disponibile sul sito pubblico del club."));
   $("feed").replaceChildren(el("li", "empty", "Le attività del gruppo appariranno qui sul sito pubblico."));
 } else {
+  redirectIfNewSiteIsReachable();
   refresh(true);
   setInterval(() => refresh(), 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
