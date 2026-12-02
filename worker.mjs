@@ -120,7 +120,17 @@ async function handle(request, env) {
   if (legacy && read && home && env.REDIRECT_LEGACY === "true" && url.searchParams.get("recupera") !== "1") {
     return Response.redirect("https://krun.it/challenge/" + url.search, 302);
   }
-  if (url.hostname === "krun.it" && !mounted) return fetch(request);
+  if (url.hostname === "krun.it" && !mounted) {
+    if (url.pathname === "/index.html" && read) {
+      url.pathname = "/";
+      return Response.redirect(url.href, 308);
+    }
+    if (url.pathname === "/") url.pathname = "/club/";
+    else if (!url.pathname.startsWith("/club/")) {
+      return new Response("Pagina non trovata.", {status: 404});
+    }
+    return env.ASSETS.fetch(new Request(url, request));
+  }
   if (read && (url.pathname === mount || url.pathname === mount + "/index.html")) {
     url.pathname = mount + "/";
     return Response.redirect(url.href, 308);
