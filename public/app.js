@@ -30,20 +30,26 @@ function redirectIfNewSiteIsReachable() {
       !["/", "/index.html", "/challenge", "/challenge/", "/challenge/index.html"].includes(source.pathname) ||
       source.searchParams.get("recupera") === "1") return;
 
-  // During DNS propagation the parking page returns HTML even for image requests.
+  // Parking pages return HTML for image requests. Only a decoded K Run logo is a match.
   const destination = new URL("https://krun.it/challenge/");
   const logo = new Image();
-  const expires = performance.now() + 6000;
+  const interaction = new AbortController();
+  const cancel = () => interaction.abort();
+  for (const event of ["pointerdown", "keydown"]) {
+    document.addEventListener(event, cancel, {capture: true, signal: interaction.signal});
+  }
   logo.referrerPolicy = "no-referrer";
+  logo.onerror = cancel;
   logo.onload = () => {
-    if (logo.naturalWidth !== 309 || logo.naturalHeight !== 297 || performance.now() > expires ||
-        document.hidden || document.querySelector("dialog[open]") || writing ||
-        window.location.href !== source.href) return;
+    const canMove = !interaction.signal.aborted && window.location.href === source.href &&
+      !writing && !document.querySelector("dialog[open]");
+    cancel();
+    if (!canMove || logo.naturalWidth !== 309 || logo.naturalHeight !== 297) return;
     destination.search = source.search;
     destination.hash = source.hash;
     window.location.replace(destination.href);
   };
-  logo.src = new URL("assets/krun-mark.png", destination).href;
+  logo.src = new URL("assets/krun-mark.png?check=dominio", destination).href;
 }
 
 function toast(message) {
