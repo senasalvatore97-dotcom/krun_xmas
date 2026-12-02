@@ -126,6 +126,8 @@ async function handle(request, env) {
       return Response.redirect(url.href, 308);
     }
     if (url.pathname === "/") url.pathname = "/club/";
+    else if (read && url.pathname === "/favicon.ico") url.pathname = "/assets/krun-track.ico";
+    else if (read && url.pathname === "/apple-touch-icon.png") url.pathname = "/assets/krun-track-180.png";
     else if (!url.pathname.startsWith("/club/")) {
       return new Response("Pagina non trovata.", {status: 404});
     }
