@@ -24,34 +24,6 @@ let proofCell = null;
 let selectedRunner = null;
 let detailSequence = 0;
 
-function redirectIfNewSiteIsReachable() {
-  const source = new URL(window.location.href);
-  if (source.hostname !== "krun.sena-salvatore97.workers.dev" ||
-      !["/", "/index.html", "/challenge", "/challenge/", "/challenge/index.html"].includes(source.pathname) ||
-      source.searchParams.get("recupera") === "1") return;
-
-  // Parking pages return HTML for image requests. Only a decoded K Run logo is a match.
-  const destination = new URL("https://krun.it/challenge/");
-  const logo = new Image();
-  const interaction = new AbortController();
-  const cancel = () => interaction.abort();
-  for (const event of ["pointerdown", "keydown"]) {
-    document.addEventListener(event, cancel, {capture: true, signal: interaction.signal});
-  }
-  logo.referrerPolicy = "no-referrer";
-  logo.onerror = cancel;
-  logo.onload = () => {
-    const canMove = !interaction.signal.aborted && window.location.href === source.href &&
-      !writing && !document.querySelector("dialog[open]");
-    cancel();
-    if (!canMove || logo.naturalWidth !== 309 || logo.naturalHeight !== 297) return;
-    destination.search = source.search;
-    destination.hash = source.hash;
-    window.location.replace(destination.href);
-  };
-  logo.src = new URL("assets/krun-mark.png?check=dominio", destination).href;
-}
-
 function toast(message) {
   $("toast").textContent = message;
   clearTimeout(toastTimer);
@@ -566,7 +538,6 @@ if (localPreview) {
   $("board").replaceChildren(el("li", "empty", "La classifica è disponibile sul sito pubblico del club."));
   $("feed").replaceChildren(el("li", "empty", "Le attività del gruppo appariranno qui sul sito pubblico."));
 } else {
-  redirectIfNewSiteIsReachable();
   refresh(true);
   setInterval(() => refresh(), 15000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
